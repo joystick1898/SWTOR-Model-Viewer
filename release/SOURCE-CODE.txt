@@ -11,7 +11,8 @@ npm start. For a Windows release, run npm run bundle:windows. Build-time tools
 need the Blender, Python and GR2 paths configured; users of the portable build
 do not need separate runtime installations.
 
-The companion SWTOR-Model-Viewer-{{VERSION}}-Sources.zip contains:
+The separate {{VERSION}} Sources ZIP is scheduled after the Windows release.
+When published, SWTOR-Model-Viewer-{{VERSION}}-Sources.zip contains:
 - the viewer source snapshot;
 - the exact shipped io_scene_gr2 4.0.7 Python source and license;
 - Blender 4.3.2 source (commit 32f5fdce0a0a);

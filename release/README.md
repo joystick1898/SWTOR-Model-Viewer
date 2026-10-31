@@ -7,15 +7,15 @@ components retain their own licenses. The app is free community software.
 
 ## Release status
 
-Version **0.2.5** fixes equipment loading and adds body-aware availability checks.
-[Release notes](RELEASE-NOTES-0.2.5.md) describe verification and the limits of
-missing original artwork. Windows and matching Sources archives plus SHA-256
-checksums accompany the [0.2.5 release](https://github.com/joystick1898/SWTOR-Model-Viewer/releases/tag/v0.2.5).
+Version **0.2.6** adds native dye selection, NPC animation pagination, and the
+Windows Blender startup compatibility fix. See [release notes](RELEASE-NOTES-0.2.6.md).
+The Windows ZIP and checksum publish first; the separate Sources ZIP follows later.
+Keep earlier releases and assets intact. Update the version, changelog, README
+and user guide together. Verify the portable package before publishing it.
 
-For future updates, build new archives and checksums, run packaged validation,
-and upload both Windows and Sources packages with version-specific release notes.
-Keep earlier releases and their assets intact. Update the project version,
-changelog, README and user guide together when publishing.
+For a Windows-only archive after packaging, run the configured Python with
+`tools/archive-release.py --windows-only`. Default bundling still creates both
+archives. The Windows package retains its embedded viewer source and notices.
 
 ## Build
 

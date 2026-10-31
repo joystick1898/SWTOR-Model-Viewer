@@ -1,8 +1,8 @@
 # Using SWTOR Model Viewer
 
-This guide follows version 0.2.5. **Export for ZG Tools**, native color
+This guide follows version 0.2.6. **Export for ZG Tools**, native color
 fine-tuning and per-piece-only dye menus require 0.2.4 or newer.
-See [release notes](../release/RELEASE-NOTES-0.2.5.md).
+See [release notes](../release/RELEASE-NOTES-0.2.6.md).
 
 ## First launch
 
@@ -39,6 +39,12 @@ panel dividers to resize the sidebars. The equipment panel extends to the bottom
 the animation dock occupies the space beneath the appearance panel and viewer.
 Species-specific appearance choices follow the selected species, body and head.
 
+Character Designer and NPC Browser show 100 animation clips per page, with
+range/page counts and **Previous**/**Next** buttons. Search resets to page one;
+searching and paging leave the current animation playing. **Rest pose** is
+available on each page. NPC clips awaiting a mapping remain disabled. Choosing
+another NPC resets its animation page.
+
 Drag the animation dock's top edge upward for more rows. Drag the divider beside
 the animation list to widen it and reveal more columns. Scroll within the list;
 **Previous** and **Next** remain available below it to change pages. Panel sizes
@@ -73,6 +79,18 @@ and **1** is gray. Choosing a new wheel color clears that channel's fine-tuning.
 Component overrides remain available under **Colors / individual components**.
 Use **Apply equipment** to commit or **Revert changes** to discard pending edits.
 Apply appearance and equipment changes before saving a preset or exporting.
+
+## Native Dye slot picker
+
+Open a piece's Primary/Secondary color dropdown and expand **Dye slot**. Search
+by an in-game dye name and select its swatches. Use **Apply appearance** or
+**Apply equipment** to commit. A primary-only or secondary-only dye leaves the
+other channel and its fine-tuning untouched. Affected channels clear fine-tuning
+as a manual wheel edit does. You can continue editing either wheel or hex value.
+
+The catalog reads your installed game on first use. Swatches approximate the
+color target; metallic finishes are not applied. Presets save resulting colors,
+not a separate dye-item identity. Game updates may change available catalog entries.
 
 ## Equipment availability
 

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.6 — 2026-10-31
+
+- Add a searchable native Dye slot picker to piece color menus, using names and
+  primary/secondary swatches from the installed game. Single-channel dyes preserve
+  the other channel; presets retain the resulting color overrides.
+- Add NPC animation grids with 100 clips per page, Previous/Next controls,
+  page counts, search reset, Rest pose, and disabled unsupported animations.
+- Preserve playback while searching or paging; reset pagination for another NPC.
+- Avoid the Windows `ucrtbase.dll` allocator-hook startup failure in Blender
+  preview and export workers without changing system environment settings.
+- Release the Windows ZIP and checksum first; the separate Sources ZIP follows.
+
+See [0.2.6 release notes](release/RELEASE-NOTES-0.2.6.md) for usage and limits.
+
 ## 0.2.5 â€” 2026-10-15
 
 Equipment loading and body-availability fixes. See

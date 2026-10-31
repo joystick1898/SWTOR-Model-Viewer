@@ -35,14 +35,15 @@ community extraction and asset workflows.
 - Export legacy `paths.json` character packages for ZG Tools, with native colors and skeleton metadata.
 - Generate companion Unity Built-in materials and preserve their import metadata.
 
-**Version 0.2.5: Equipment loading fixes.** Fixes Reforged Havoc Squad preview
-failures, checks equipment against the selected body, and identifies missing
-attachments before conversion. Missing original artwork remains explicitly
-incomplete or unavailable. Read the [0.2.5 notes](release/RELEASE-NOTES-0.2.5.md).
+**Version 0.2.6: Native dyes and NPC animation pages.** Choose named in-game
+swatches from the new Dye slot picker, browse NPC animations in searchable
+100-clip pages, and avoid the Windows Blender allocator startup failure.
+Read the [0.2.6 notes](release/RELEASE-NOTES-0.2.6.md).
 
-Download **SWTOR-Model-Viewer-0.2.5-Windows-x64.zip** from
-[Releases](https://github.com/joystick1898/SWTOR-Model-Viewer/releases/tag/v0.2.5).
-Matching Sources and SHA-256 files are provided alongside it.
+Download **SWTOR-Model-Viewer-0.2.6-Windows-x64.zip** and its SHA-256 checksum from
+[Releases](https://github.com/joystick1898/SWTOR-Model-Viewer/releases/tag/v0.2.6).
+The separate 0.2.6 Sources ZIP will follow later; the Windows package includes
+the viewer source snapshot and upstream source links.
 See the [changelog](CHANGELOG.md) for history and the
 [ZG compatibility guide](docs/ZG-COMPATIBILITY.md) for the existing ZG export workflow.
 

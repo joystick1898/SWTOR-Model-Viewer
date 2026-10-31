@@ -27,6 +27,8 @@ Apply appearance/equipment changes first, then select paths.json in Blender's
 ZG Tools Character Assembler. Verified target: ZG Tools 2.0.14 with its paired
 GR2 importer 4.2.1. Use matching extracted Resources; follow the export instructions.
 Weapons, bone attachments, saber effects and poses are outside this JSON handoff.
+Choose installed in-game dye swatches from Dye slot in piece color menus.
+NPC animations use searchable 100-clip pages with Previous/Next controls.
 Fine-tune dye colors with native Hue, Saturation, Brightness and Contrast; arrows
 step by 0.1. See docs/ZG-COMPATIBILITY.md for compatibility limits.
 Unity Built-in materials were tested locally; other render pipelines and TTS
