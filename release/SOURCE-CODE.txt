@@ -11,23 +11,22 @@ npm start. For a Windows release, run npm run bundle:windows. Build-time tools
 need the Blender, Python and GR2 paths configured; users of the portable build
 do not need separate runtime installations.
 
-The separate {{VERSION}} Sources ZIP is scheduled after the Windows release.
-When published, SWTOR-Model-Viewer-{{VERSION}}-Sources.zip contains:
+The companion archive SWTOR-Model-Viewer-{{VERSION}}-Sources.zip contains:
 - the viewer source snapshot;
-- the exact shipped io_scene_gr2 4.0.7 Python source and license;
-- Blender 4.3.2 source (commit 32f5fdce0a0a);
-- Blender's official 4.3 library-source collection;
+- the exact shipped io_scene_gr2 4.2.1 Python source and license;
+- Blender 5.2.2 source (commit d13f752e3b9c);
+- Blender's official 5.2 library-source collection;
 - sources-manifest.json with upstream URLs and verified checksums.
 
 Blender source:
-https://download.blender.org/source/blender-4.3.2.tar.xz
+https://download.blender.org/source/blender-5.2.2.tar.xz
 Blender library sources:
-https://download.blender.org/source/blender-with-libraries-4.3.0.tar.xz
+https://download.blender.org/source/blender-with-libraries-5.2.0.tar.xz
 
-Use the 4.3.2 Blender tree with the library sources from the 4.3.0 collection.
+Use the 5.2.2 Blender tree with the library sources from the 5.2.0 collection.
 The build_files/build_environment/cmake/versions.cmake dependency definitions
-are identical in the v4.3.0 and v4.3.2 source tags. The collection also contains
-an older Blender tree; use the separate 4.3.2 tree for this runtime.
+have matching build inputs. Attribution fields differ between tags. The collection also contains
+an older Blender tree; use the separate 5.2.2 tree for this runtime.
 Blender build scripts and platform instructions are included in its source.
 Windows build documentation:
 https://developer.blender.org/docs/handbook/building_blender/windows/

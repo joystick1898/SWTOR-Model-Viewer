@@ -8,7 +8,7 @@ AI disclosure
 The viewer was generated with AI using OpenAI Codex, under Joystick1898's
 direction. Third-party components retain their own authorship and licenses.
 
-SWTOR Slicers / Granny2 Import-Export Add-on for Blender 4.0.7
+SWTOR Slicers / Granny2 Import-Export Add-on for Blender 4.2.1
 Authors credited by the bundled add-on: Darth Atroxa, SWTOR Slicers.
 Repository: https://github.com/SWTOR-Slicers/Granny2-Plug-In-Blender-2.8x
 License: GNU General Public License version 3; preserve individual file headers.
@@ -36,7 +36,7 @@ Copyright 2010-2026 three.js authors. MIT license.
 Repository: https://github.com/mrdoob/three.js
 License: resources/app/node_modules/three/LICENSE; licenses/Three-MIT.txt.
 
-Blender 4.3.2
+Blender 5.2.2
 Copyright Blender Foundation and Blender contributors.
 Repository: https://projects.blender.org/blender/blender
 The distribution's copyright.txt describes GPL version 2 or later and notes

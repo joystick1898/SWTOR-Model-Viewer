@@ -33,6 +33,8 @@ def material(pipeline,layer,element,settings):
     frame=int(settings.get('frame',0))%(layer['columns']*layer['rows'])
     animated=settings.get('motion','static')=='animated'
     data={k:layer[k] for k in ('columns','rows','fps','direction','channel','blend','texture','source')}
+    if getattr(pipeline,'live_blades',False) and settings.get('layout') is not None:
+        data.update(live=True,core=element['core'],glow=element['glow'])
     data['nativeBlend']=layer['blend']
     # Emissive overlays must not paint dark sprite backgrounds over the core.
     # Original blend settings remain in the source metadata.
@@ -72,6 +74,8 @@ def material(pipeline,layer,element,settings):
             white=np.clip((along-.35)/.55,0,1)[:,None,None]**1.5
             energy=1 if data['base'] else np.where(rgb<=.04045,rgb/12.92,((rgb+.055)/1.055)**2.4).max(axis=2,keepdims=True)
             pixels[:,:,:3]=pixels[:,:,:3]*(1-white)+energy*white
+        if data.get('live'):
+            pixels[:,:,:3]=np.where(rgb<=.04045,rgb/12.92,((rgb+.055)/1.055)**2.4)
         image=bpy.data.images.new(key,width=w,height=h,alpha=True,float_buffer=True);image.pixels.foreach_set(pixels.ravel());save_texture(image,texture);bpy.data.images.remove(image)
     if not normal.exists():
         image=bpy.data.images.new(key+'normal',width=1,height=1,alpha=True,float_buffer=True);image.pixels.foreach_set([.5,.5,1,1]);save_texture(image,normal,linear=True);bpy.data.images.remove(image)

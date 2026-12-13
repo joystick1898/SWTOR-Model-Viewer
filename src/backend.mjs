@@ -1,10 +1,11 @@
 import {expressionLibrary,validateExpression} from './expressions.mjs';
-import {designerOptions,importNpcDesigner,assembleDesigner,validateDesigner} from './designer.mjs';
-export {designerOptions,importNpcDesigner};
+import {warmDesigner,designerOptions,importNpcDesigner,assembleDesigner,validateDesigner} from './designer.mjs';
+export {warmDesigner,designerOptions,importNpcDesigner};
 import fs,{resolvedResource} from './resource-files.mjs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
+import {blenderEnvironment} from './blender-runtime.mjs';
 import {readCachedConversion} from './conversion-cache.mjs';
 import {createHash,randomUUID} from 'node:crypto';
 import {readNativeJba} from '../tools/native-jba.mjs';
@@ -13,10 +14,11 @@ import {appearance,appearanceDefaults,assembleCharacter,designerCatalog,bodyProf
 import {assetIndex,searchAssets} from './asset-index.mjs';
 import {assetMetadata,assetMotion} from './asset-metadata.mjs';
 import {searchNpcs,npcRecord,prepareNpc} from './npc-catalog.mjs';
-import {decodeAssetMotion} from './animation-library.mjs';
+import {animationLibrary,decodeAssetMotion} from './animation-library.mjs';
 import {equipmentSearch,validateEquipment,resolveEquipment} from './equipment.mjs';
 import {prepareZGExport} from './zg-export.mjs';
 export const equipment=equipmentSearch;
+export {dyes} from './dyes.mjs';
 export const npcs=searchNpcs;
 export const assets=query=>searchAssets(config.resources,query);
 import {project,config,dataPath} from './runtime.mjs';
@@ -110,14 +112,14 @@ export async function convertAsset(id,selection={},mode='preview'){
     const motion=clip?await assetMotion(config.resources,metadata,clip):null;
     if(time>(motion?.duration||0)+.001)throw Error('Pose time exceeds resource animation');
     const source=resolvedResource(path.join(config.resources,id)),stat=await fs.stat(source);
-    const folder=dataPath('asset-cache',createHash('sha256').update(JSON.stringify({revision:46,equipment,id,mtime:stat.mtimeMs,material,clip,mode,time:mode==='fbx'?time:0,exportRig,mapping:metadata.mappingSignature})).digest('hex'));
+    const folder=dataPath('asset-cache',createHash('sha256').update(JSON.stringify({revision:48,equipment,id,mtime:stat.mtimeMs,material,clip,mode,time:mode==='fbx'?time:0,exportRig,mapping:metadata.mappingSignature})).digest('hex'));
     await fs.mkdir(folder,{recursive:true});const output=path.join(folder,mode==='preview'?'preview.glb':'posed-asset.fbx');
     let report=await readCachedConversion(path.join(folder,'result.json'),output);
     if(!report){
       await fs.rm(path.join(folder,'result.json'),{force:true});
       const input=path.join(folder,'request.json');await fs.writeFile(input,JSON.stringify({...config,source,output,metadata,material,motion,mode,time,exportRig,clip,equipment}));
       await new Promise((resolve,reject)=>{
-        const child=spawn(config.blender,['--background','--factory-startup','--disable-autoexec','--python-exit-code','1','--python',path.join(project,'worker/asset-preview.py'),'--',input],{windowsHide:true});
+        const child=spawn(config.blender,['--background','--factory-startup','--disable-autoexec','--python-exit-code','1','--python',path.join(project,'worker/asset-preview.py'),'--',input],{windowsHide:true,env:blenderEnvironment()});
         let log='';child.stdout.on('data',d=>log=(log+d).slice(-3000));child.stderr.on('data',d=>log=(log+d).slice(-3000));
         const timer=setTimeout(()=>child.kill(),600000);
         child.on('error',e=>{clearTimeout(timer);reject(e);});child.on('close',code=>{clearTimeout(timer);code===0?resolve():reject(Error('Resource preview failed: '+log.slice(-900)));});
@@ -152,7 +154,7 @@ export async function convertNpc(id,selection={},mode='preview',notify=()=>{}){
   const result=await convertCharacter(state,mode,notify,assembly);
   return {...result,id,name:record.name,fqn:record.fqn,source:record.source,clips:assembly.clips,unsupportedClips:assembly.unsupportedClips,warnings:[...(record.warnings||[]),'NPC appearance, names and animations read from local game files.',...(Object.keys(record.randomizedSlots||{}).length?['Native randomized appearance: showing first candidate per slot.']:[])]};
 }
-async function convertCharacter(state,mode,notify,npcAssembly){
+async function convertCharacter(state,mode,notify,npcAssembly,chunk){
   if(!['preview','fbx'].includes(mode))throw Error('Unknown conversion mode');
   if(busy)throw Error('A conversion is already running');
   busy=true;
@@ -163,13 +165,13 @@ async function convertCharacter(state,mode,notify,npcAssembly){
     const expression=expressions.find(e=>e.id===state.expression);
     if(state.expression&&state.expression!=='neutral'&&!expression)throw Error('This facial expression is unavailable for the selected skeleton');
     const expressionInfo={expression:state.expression||null,expressions:expressions.map(({id,label})=>({id,label}))};
-    assembly.equipment=await resolveEquipment(state.equipment,assembly.profile.id);
+    assembly.equipment=chunk?.gear??await resolveEquipment(state.equipment,assembly.profile.id);
     const motionClip=state.clip||assembly.clips?.find(c=>!assembly.unsupportedClips.includes(c));
     const motion=npcAssembly?await decodeAssetMotion(config.resources,assembly.profile.animationDirectory,motionClip):await nativeMotion(state.clip,assembly.profile);
     if(npcAssembly){if(state.clip===null){motion.frames=1;motion.duration=0;motion.motion=motion.sourceBind.map(b=>({translations:[b.translation],rotations:[b.rotation]}));}}
     if(state.time>motion.duration+0.001)throw Error('Pose time exceeds the selected animation');
     const sourceStat=await fs.stat(path.join(config.resources,assembly.profile.animationDirectory,motionClip));
-    const key=createHash('sha256').update(JSON.stringify({revision:55,assembly,state:{...state,time:mode==='preview'?0:state.time,hidden:mode==='preview'?[]:state.hidden},mode,mtime:sourceStat.mtimeMs})).digest('hex');
+    const key=chunk?.key??createHash('sha256').update(JSON.stringify({revision:58,assembly,state:{...state,time:mode==='preview'?0:state.time,hidden:mode==='preview'?[]:state.hidden},mode,mtime:sourceStat.mtimeMs})).digest('hex');
     const output=dataPath('app-cache',key);
     const resultPath=path.join(output,'result.json');
     const cached=await readCachedConversion(resultPath);
@@ -181,7 +183,7 @@ async function convertCharacter(state,mode,notify,npcAssembly){
     await fs.writeFile(input,JSON.stringify(request));
     notify(mode==='preview'?'Assembling character and animation…':'Exporting the selected pose…');
     await new Promise((resolve,reject)=>{
-      const child=spawn(config.blender,['--background','--factory-startup','--disable-autoexec','--python-exit-code','1','--python',path.join(project,'worker/convert.py'),'--',input],{cwd:project,windowsHide:true});
+      const child=spawn(config.blender,['--background','--factory-startup','--disable-autoexec','--python-exit-code','1','--python',path.join(project,'worker/convert.py'),'--',input],{cwd:project,windowsHide:true,env:blenderEnvironment()});
       let log='';const append=data=>{log=(log+data.toString()).slice(-20000);};
       child.stdout.on('data',append);child.stderr.on('data',append);
       let timedOut=false;
@@ -198,3 +200,85 @@ async function convertCharacter(state,mode,notify,npcAssembly){
 
 
 
+
+import {nativePart,restBones} from './native-part.mjs';
+const quickCatalog=new Map();
+async function quickOptions(profile){
+ if(!quickCatalog.has(profile.id))quickCatalog.set(profile.id,Promise.all([
+  restBones(profile),fs.readdir(path.join(config.resources,profile.animationDirectory))
+ ]).then(([rig,files])=>({...rig,
+  clips:files.filter(n=>n.endsWith('.jba')&&!n.startsWith('ad_')).sort(),
+  expressions:files.filter(id=>/^ad_face_[a-z0-9_]*pose(?:_[0-9]+)?\.jba$/.test(id)).sort()
+   .map(id=>({id,label:id.slice(8,-4).replaceAll('_',' ')}))
+ })).catch(error=>{quickCatalog.delete(profile.id);throw error}));
+ return quickCatalog.get(profile.id);
+}
+// Rest-pose pieces have their own cache identities, independent of unrelated slots.
+export async function pieces(value,known=[],notify=()=>{}){
+ const state=validateState(value);
+ if(state.version!==2||state.clip!==null||state.expression||state.weapon!=='none'||state.equipment.some(e=>e.bone!=='@skin'))return null;
+ const fast=known.includes('@native')&&!state.designer.sourceNpc;
+ if(fast)warmDesigner();
+ const files=new Map(),resident=new Set(known);
+ const assembly=await assembleDesigner(config.resources,config.fixture,state.designer,fast?{live:true,animations:false}:undefined);
+ const equipment=await resolveEquipment(state.equipment,assembly.profile.id);
+ const replaced=new Set(equipment.filter(e=>e.replaceSlot!==false).map(e=>e.slot));
+ const skin=assembly.slots.filter(s=>s.slotName==='skinMats');
+ const groups=new Map();
+ for(const slot of assembly.slots){
+  if(!slot.models?.length||replaced.has(slot.slotName))continue;
+  if(!groups.has(slot.slotName))groups.set(slot.slotName,[]);
+  groups.get(slot.slotName).push(slot);
+ }
+ const chunks=[...groups.values()].map(slots=>({slots,gear:[]}));
+ for(const entry of equipment)chunks.push({slots:[],gear:[entry]});
+ const result=[];
+ const names=new Set();
+ let info=fast?await quickOptions(assembly.profile):null;
+ if(fast)assembly.clips=info.clips;
+ for(const {slots,gear} of chunks){
+  if(fast&&!gear.length){
+   const direct=await nativePart(slots,skin,resident,files);
+   if(direct){
+    for(const part of direct.parts){
+     if(names.has(part.name))return null;
+     names.add(part.name);
+    }
+    result.push(direct);continue;
+   }
+  }
+  const selection=gear.length?[state.equipment[gear[0].layer]]:[];
+  // The clothing worker substitutes exactly one slot's skin material.
+  const garment=gear[0];
+  const exposed=garment?.materialInfo?.otherValues?.materialSkinIndex;
+  const dependency=!garment?skin:Number(exposed)>=0?
+   skin.flatMap(s=>s.materialInfo.mats).find(m=>m.slotName===garment.slot):null;
+  const key=createHash('sha256').update(JSON.stringify(['rest-3',assembly.profile,slots,gear,dependency])).digest('hex');
+  const cached=await readCachedConversion(dataPath('app-cache',key,'result.json'));
+  if(!cached)notify('Preparing '+(gear[0]?.name||slots[0].slotName)+'…');
+  if(!cached&&fast&&!assembly.mappingSignature){
+   const library=await animationLibrary(config.resources,assembly.profile.animationDirectory);
+   assembly.clips=library.clips;assembly.unsupportedClips=library.unsupported;assembly.mappingSignature=library.signature;
+  }
+  const report=cached||await convertCharacter({...state,equipment:selection,rootMotion:false},'preview',()=>{},{...assembly,slots:[...skin,...slots]},{key,gear});
+  info??=report;
+  for(const part of report.parts){
+   if(names.has(part.name))return null;
+   names.add(part.name);
+  }
+  const masks={};
+  if(!known.includes(key))for(const m of report.materialDetails){
+   if(m.dyeMask)try{masks[m.name]=new Uint8Array(await fs.readFile(path.join(config.resources,m.dyeMask)));}catch{}
+  }
+  result.push({key,parts:report.parts,...(known.includes(key)?{}:{bytes:new Uint8Array(await fs.readFile(report.file)),masks})});
+ }
+ if(!info)return null;
+ const expressions=fast?info.expressions:await expressionLibrary(config.resources,assembly.profile.animationDirectory);
+ return {files:[...files].map(([k,v])=>[k,new Uint8Array(v)]),chunks:result,parts:result.flatMap(c=>c.parts),state:{...state,designer:assembly.designer,appearance:assembly.appearance},
+  appearance:assembly.appearance,clips:assembly.clips.filter(c=>!assembly.unsupportedClips.includes(c)),
+  expressions:expressions.map(({id,label})=>({id,label})),warnings:assembly.designerWarnings||[],
+  profile:info.profile,bones:info.bones,boneCount:info.boneCount,sockets:info.sockets,duration:0,frames:1,
+  equipmentLabels:Object.fromEntries(equipment.map(e=>[e.item,e.name])),
+  equipmentComponents:Object.fromEntries(equipment.map(e=>[e.item,e.modelTemplates])),
+  equipmentWarnings:equipment.flatMap(e=>e.warnings||[])};
+}

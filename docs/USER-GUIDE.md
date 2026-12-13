@@ -1,8 +1,10 @@
 # Using SWTOR Model Viewer
 
-This guide follows version 0.2.6. **Export for ZG Tools**, native color
+With Auto apply on, wait for the preview to update. The Apply steps below are for pending changes in manual mode. Use Up and Down to cycle appearance choices. Click a blade to move, rotate or resize it. Ctrl+Z undoes live equipment edits.
+
+This guide follows version 1.0.0. **Export for ZG Tools**, native color
 fine-tuning and per-piece-only dye menus require 0.2.4 or newer.
-See [release notes](../release/RELEASE-NOTES-0.2.6.md).
+See [release notes](../release/RELEASE-NOTES-1.0.0.md).
 
 ## First launch
 
@@ -160,7 +162,7 @@ character** separately to retain all viewer edits.
 ## Updates and data
 
 Close the viewer, extract a new release into its own folder, and run the new
-executable. Settings and caches remain in `%APPDATA%/SWTOR Model Viewer`.
+executable. Settings and caches remain in `%APPDATA%/SWTOR Model Viewer Realtime`.
 Use **Settings** to change source folders or rebuild catalogs.
 
 The app reads the selected extraction and can recover missing dependencies from
@@ -171,7 +173,7 @@ the installed game. A new extraction is needed to replace outdated source art.
 
 Open **Settings → Storage and preview cache** to see preview-cache usage and
 required catalog/resource usage separately. The default location is
-`%APPDATA%/SWTOR Model Viewer` (normally `AppData/Roaming` on Windows).
+`%APPDATA%/SWTOR Model Viewer Realtime` (normally `AppData/Roaming` on Windows).
 
 - **Cache limit:** defaults to 2 GiB, shared by generated previews and baked
   materials. Least recently used previews are removed when the limit is exceeded.

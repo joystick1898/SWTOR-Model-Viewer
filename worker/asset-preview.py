@@ -5,7 +5,7 @@ from mathutils import Matrix,Vector,Quaternion
 sys.path.insert(0,str(Path(__file__).parent))
 from materials import MaterialPipeline
 from equipment import attach_equipment
-from export_pose import export_pose
+from export_pose import export_pose, linearize_action
 from secondary import anchor_cloth,anchor_world
 from asset_materials import resolve_material
 from resource_source import source as resource_source
@@ -41,6 +41,7 @@ if r['metadata']['skeleton']:
         if attachment:secondary.append(attachment)
         attachment=anchor_world(o,arm)
         if attachment:secondary.append(attachment)
+pipeline.live_blades=r.get('mode','preview')=='preview'
 equipment_meshes,equipment_parts=attach_equipment(r.get('equipment',[]),arm,source,pipeline,resources)
 meshes.extend(equipment_meshes)
 motion=r['motion'];unmapped=[];animated=0
@@ -56,8 +57,7 @@ if motion:
         for frame in range(motion['frames']):
             bone.matrix_basis=inverse@converted(motion['motion'][i]['translations'][frame],motion['motion'][i]['rotations'][frame])
             bone.keyframe_insert('location',frame=frame+1);bone.keyframe_insert('rotation_quaternion',frame=frame+1)
-    for curve in arm.animation_data.action.fcurves:
-        for key in curve.keyframe_points:key.interpolation='LINEAR'
+    linearize_action(arm.animation_data.action)
     scene=bpy.context.scene;scene.frame_start=1;scene.frame_end=motion['frames'];scene.render.fps=round(motion['fps']);scene.frame_set(1)
     if not animated:raise ValueError('Animation has no matching target bones')
 rigged=bool(arm) and r.get('exportRig',True)

@@ -45,21 +45,38 @@ export async function storageUsage(data){
 // conversions before collecting unreferenced shared materials.
 export async function cleanCache(data,value={},clear=false,now=Date.now(),reportUsage=true){
   const policy=cachePolicy(value);await noLinkedAncestors(data);
-  for(const group of groups){const folder=path.join(data,group);try{await measure(folder);}catch(error){if(error.code!=='ENOENT')throw error;}}
-  const conversions=[],materials=[];
+  // Validate every group before evicting anything. Reuse the measured sizes,
+  // and check shared textures only once per maintenance pass.
+  const conversions=[],materials=[],candidates=[],checked=new Map();
   for(const group of groups){
-    for(const item of await entries(path.join(data,group))){
-      const folder=path.join(data,group,item.name),stat=await fs.lstat(folder);
-      if(!stat.isDirectory())continue;
-      const entry={folder,bytes:await measure(folder),used:stat.mtimeMs};
-      if(group==='material-cache'){materials.push(entry);continue;}
-      try{entry.report=JSON.parse(await fs.readFile(path.join(folder,'result.json'),'utf8'));}catch{}
-      const report=entry.report;
-      let complete=report&&typeof report.file==='string'&&Array.isArray(report.textureFiles);
-      if(complete)for(const file of [report.file,...report.textureFiles]){try{const s=await fs.stat(file);if(!s.isFile()||!s.size)complete=false;}catch{complete=false;}}
-      if(clear||!complete||path.extname(report.file).toLowerCase()==='.fbx'||now-entry.used>policy.maxAgeDays*86400000)await remove(data,folder);
-      else conversions.push(entry);
+    const parent=path.join(data,group);
+    const stat=await fs.lstat(parent).catch(error=>{if(error.code!=='ENOENT')throw error;});
+    if(!stat)continue;
+    if(stat.isSymbolicLink())throw Error('Linked cache paths are unsupported: '+parent);
+    for(const item of await entries(parent)){
+      const folder=path.join(parent,item.name);
+      const bytes=await measure(folder);
+      if(!item.isDirectory())continue;
+      const entry={folder,bytes,used:(await fs.lstat(folder)).mtimeMs};
+      (group==='material-cache'?materials:candidates).push(entry);
     }
+  }
+  async function usable(file){
+    if(typeof file!=='string')return false;
+    if(!checked.has(file)){
+      const stat=await fs.stat(file).catch(()=>null);
+      checked.set(file,Boolean(stat?.isFile()&&stat.size));
+    }
+    return checked.get(file);
+  }
+  for(const entry of candidates){
+    const {folder}=entry;
+    try{entry.report=JSON.parse(await fs.readFile(path.join(folder,'result.json'),'utf8'));}catch{}
+    const report=entry.report;
+    let complete=report&&typeof report.file==='string'&&Array.isArray(report.textureFiles);
+    if(complete)for(const file of [report.file,...report.textureFiles]){if(!await usable(file)){complete=false;break;}}
+    if(clear||!complete||path.extname(report.file).toLowerCase()==='.fbx'||now-entry.used>policy.maxAgeDays*86400000)await remove(data,folder);
+    else conversions.push(entry);
   }
   const references=()=>new Set(conversions.flatMap(e=>e.report.textureFiles.map(file=>path.resolve(path.dirname(file)))));
   async function collect(){
@@ -74,8 +91,8 @@ export async function cleanCache(data,value={},clear=false,now=Date.now(),report
 export async function cleanSnapshots(root,active){
   if(path.resolve(path.dirname(active))!==path.resolve(root))throw Error('Active snapshot is outside its storage folder');
   await fs.access(path.join(active,'ready.json'));
-  await noLinkedAncestors(root);
-  await measure(root);
+  // Only obsolete snapshots are traversed. remove() validates their entire tree.
+  await noLinkedAncestors(active);
   for(const item of await entries(root)){
     if(!item.isDirectory()||! /^[a-f0-9]{16}-[a-f0-9]{8}$/.test(item.name))continue;
     const folder=path.join(root,item.name);if(path.resolve(folder)===path.resolve(active))continue;

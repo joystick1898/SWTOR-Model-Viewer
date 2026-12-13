@@ -1,19 +1,32 @@
+import {idleCache} from './idle-cache.mjs';
 import {config,dataPath} from './runtime.mjs';
 import {validateDesigner} from './designer.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
-import {saberGroups,saberElements,elementDefaults,saberEffects} from './saber-layout.mjs';
+import {equipmentCategory,saberGroups,saberElements,elementDefaults,saberEffects} from './saber-layout.mjs';
 import resources,{recoverSources} from './resource-files.mjs';
 import {availableEquipmentModels,inspectEquipmentModels,equipmentModelPath,equipmentModelAlternative,equipmentBodies} from './equipment-resources.mjs';
 const project=fileURLToPath(new URL('../',import.meta.url));
 let pending;
+const normalize=value=>value.toLowerCase().replace(/[\u2019']/g,'').replaceAll('_',' ');
+const indexedText=idleCache(()=>new Map());
 async function index(){
  if(!pending)pending=(async()=>{
   const file=dataPath('equipment/catalog.json');
   try{await fs.access(file);}catch{await new Promise((resolve,reject)=>{const p=spawn(config.python,['tools/build_equipment.py'],{cwd:project,windowsHide:true});let log='';p.stdout.on('data',d=>log=(log+d).slice(-2000));p.stderr.on('data',d=>log=(log+d).slice(-2000));p.on('error',reject);p.on('close',c=>c?reject(Error(log)):resolve());});}
-  return JSON.parse(await fs.readFile(file,'utf8'));
+  const data=JSON.parse(await fs.readFile(file,'utf8'));
+  for(const row of data.items)row.category=equipmentCategory(row);
+  // Retired raw meshes are available only to presets, never as current search results.
+  const legacy=await fs.readFile(dataPath('equipment/legacy.json'),'utf8').catch(error=>{
+   if(error.code!=='ENOENT')throw error;
+   return '[]';
+  });
+  data.legacy=new Map(JSON.parse(legacy).map(row=>[row.id,{...row,category:equipmentCategory(row)}]));
+  data.byId=new Map(data.items.map(row=>[row.id,row]));
+  data.categories=[...new Set(data.items.map(row=>row.category))].sort();
+  return data;
  })().catch(e=>{pending=null;throw e;});return pending;
 }
 export function validateBlade(b){
@@ -56,8 +69,23 @@ export function validateEquipment(value=[]){
   return {...(r.blade?{blade:validateBlade(r.blade)}:{}),...(r.components?{components:[...new Set(r.components)]}:{}),...(r.replaceSlot!==undefined?{replaceSlot:r.replaceSlot}:{}),item:r.item,bone:r.bone,position:vector(r.position,[0,0,0]),rotation:vector(r.rotation,[0,0,0]),scale,...(r.colors?{colors:validateDesigner({colors:r.colors}).colors}:{})};
  });
 }
+const modelHeaders=new Map();
 async function modelExists(model){
- try{return (await resources.stat(path.join(config.resources,model))).isFile();}
+ const file=path.join(config.resources,model);
+ try{
+  const stat=await resources.stat(file);
+  if(!stat.isFile()||stat.size<32)return false;
+  const cached=modelHeaders.get(model);
+  if(cached?.mtime===stat.mtimeMs&&cached.size===stat.size)return cached.valid;
+  const handle=await resources.open(file,'r');
+  try{
+   const header=Buffer.alloc(32);
+   const {bytesRead}=await handle.read(header,0,32,0);
+   const valid=bytesRead===32&&header.toString('ascii',0,4)==='GAWB'&&header.readUInt16LE(24)>0;
+   modelHeaders.set(model,{mtime:stat.mtimeMs,size:stat.size,valid});
+   return valid;
+  }finally{await handle.close();}
+ }
  catch(error){if(error.code==='ENOENT')return false;throw error;}
 }
 const recoveryAttempts=new Set();
@@ -73,20 +101,57 @@ async function recoverEquipmentModels(entries){
 export async function equipmentSearch({query='',category='',offset=0,body='bmn'}={}){
  if(!equipmentBodies.includes(body))throw Error('Unknown equipment body type');
  if(typeof query!=='string'||query.length>160||typeof category!=='string'||!Number.isInteger(offset)||offset<0)throw Error('Invalid equipment search');
- const data=await index(),words=query.toLowerCase().replaceAll('_',' ').split(/\s+/).filter(w=>w&&!['armor','set'].includes(w));
- const matches=data.items.filter(r=>(!category||r.category===category)&&words.every(w=>(r.aliases.join(' ')+' '+r.references.join(' ')).toLowerCase().replaceAll('_',' ').includes(w)));
- const page=matches.slice(offset,offset+40),entries=page.map(r=>({...r,body,modelTemplates:r.models,models:r.models.map(p=>equipmentModelPath(p,body))}));
+ const data=await index();
+ const words=normalize(query).split(/\s+/).filter(w=>w&&!['armor','set'].includes(w));
+ const includes=text=>words.every(word=>text.includes(word));
+ // Catalog rows are immutable for the lifetime of a snapshot. Index text
+ // lazily so loading a preset doesn't pay for full catalog search.
+ const text=words.length?indexedText():null;
+ const indexText=(entry,values)=>{
+  let value=text.get(entry);
+  if(value===undefined){value=normalize(values());text.set(entry,value);}
+  return value;
+ };
+ const matches=[];
+ let total=0;
+ function collect(row,name,globalId){
+  if(total>=offset&&total<offset+40)matches.push(name===undefined?row:{...row,name,globalId});
+  total++;
+ }
+ for(const row of data.items){
+  if(category&&row.category!==category)continue;
+  let names;
+  for(const link of row.itemLinks||[]){
+   const [globalId,name]=link;
+   if(names?.has(name)||(words.length&&!includes(indexText(link,()=>[name,globalId,link[2],link[3]].join(' ')))))continue;
+   names??=new Set();
+   names.add(name);
+   collect(row,name,globalId);
+  }
+  if(!names&&(!words.length||includes(indexText(row,()=>[...row.aliases,...row.references,...row.models].join(' ')))))collect(row);
+ }
+ // Keep unresolved records visible without selecting an unverified substitute.
+ for(const [globalId,name,ref,appearance,model] of data.unlinked||[]){
+  if(!name||model==='none'||ref.startsWith('itm.test.')||!includes(normalize([name,globalId,ref,appearance].join(' '))))continue;
+  const kind=appearance?'rigid':'armor';
+  const slot=appearance?(appearance.match(/(?:^|[._])(dualsaber|saber|rifle|blaster)(?:[._]|$)/)?.[1]||'unknown'):
+   ({head:'face',hands:'hand',feet:'boot',wrists:'bracer',legs:'leg',waist:'waist',chest:'chest'}[ref.split('.').pop()]||'unknown');
+  if(category&&slot!==category)continue;
+  collect({id:'missing-'+globalId,globalId,name,category:slot,kind,models:[],aliases:[name,ref],missing:true});
+ }
+ const page=matches,entries=page.map(r=>({...r,body,modelTemplates:r.models,models:r.models.map(p=>equipmentModelPath(p,body))}));
  await recoverEquipmentModels(entries);
- const availability=await Promise.all(entries.map(e=>inspectEquipmentModels(e,modelExists)));
- return {items:page.map(({id,name,category,kind,aliases,models},i)=>({id,name:aliases.find(a=>!a.startsWith('ipp.')&&words.every(w=>a.toLowerCase().includes(w)))||name,category,kind,aliases:aliases.slice(0,12),aliasCount:aliases.length,model:models[0],models,availability:availability[i]})),total:matches.length,summary:data.summary,categories:[...new Set(data.items.map(r=>r.category))].sort()};
+ const availability=await Promise.all(entries.map(e=>e.missing?{status:'unavailable',message:'No verified appearance or material in this game installation.'}:inspectEquipmentModels(e,modelExists)));
+ return {items:page.map(({id,name,category,kind,aliases,models,globalId},i)=>({id,globalId,name,category,kind,aliases:aliases.slice(0,12),aliasCount:aliases.length,model:models[0],models,availability:availability[i]})),total,summary:data.summary,categories:data.categories.slice()};
 }
 export async function resolveEquipment(value,body='bmn'){
  const selections=validateEquipment(value);if(!selections.length)return [];
  const data=await index();
- const entries=selections.map((s,i)=>{const r=data.items.find(r=>r.id===s.item);if(!r)throw Error('Equipment appearance no longer exists in catalog');
- const substitute=p=>p.replaceAll('[bt]',body).replaceAll('[gen]',body.startsWith('bf')?'f':'m');
+ const entries=selections.map((s,i)=>{const r=data.byId.get(s.item)??data.legacy.get(s.item);if(!r)throw Error('Equipment appearance no longer exists in catalog');
+ const substitute=p=>equipmentModelPath(p,body);
  if(s.components?.some(p=>!r.models.includes(p)))throw Error('Equipment component is not part of this appearance');
- return {...r,...s,...(s.colors?{colors:Object.fromEntries(Object.entries(s.colors).map(([k,v])=>[substitute(k),v]))}:{}),modelTemplates:r.models,materialInfo:r.materialByGender?.[body.startsWith('bf')?'f':'m']||r.materialInfo,layer:i,models:(s.components||r.models).map(substitute)};});
+ const {itemLinks,...appearance}=r;
+ return {...appearance,...s,...(s.colors?{colors:Object.fromEntries(Object.entries(s.colors).map(([k,v])=>[substitute(k),v]))}:{}),modelTemplates:r.models,materialInfo:r.materialByGender?.[body.startsWith('bf')?'f':'m']||r.materialInfo,layer:i,models:(s.components||r.models).map(substitute)};});
  await recoverEquipmentModels(entries);
  return Promise.all(entries.map(async entry=>{
   const result=await availableEquipmentModels({...entry,body},modelExists);

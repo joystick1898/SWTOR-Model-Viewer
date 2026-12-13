@@ -1,9 +1,9 @@
 import {editableBlade,saberGroups,elementDefaults,saberEffects} from '../saber-layout.mjs';
 
-export function saberEditor(layer,isDual){
+export function saberEditor(layer,isDual,layoutOnly=false){
  const legacy=Boolean(layer.blade&&!layer.blade.layout),blade=editableBlade(layer.blade,isDual);
  let edited=false;
- const commit=()=>{edited=true;layer.blade=blade;updateSummary();};
+ const commit=()=>{edited=true;if(layoutOnly)blade.elements=layer.blade.elements;layer.blade=blade;updateSummary();};
  const commitAppearance=()=>{
   if(legacy&&!edited){layer.blade={...layer.blade,effect:blade.effect??'native',motion:blade.motion??'static',frame:blade.frame??0};updateSummary();}
   else commit();
@@ -25,6 +25,7 @@ export function saberEditor(layer,isDual){
  motion.value=blade.motion??'static';motion.onchange=()=>{blade.motion=motion.value;commitAppearance();};motionLabel.append(motion);group.append(motionLabel);
  const frameLabel=document.createElement('label');frameLabel.textContent='Texture frame / animation offset';const frame=document.createElement('input');frame.type='number';frame.required=true;frame.min='0';frame.max='1023';frame.step='1';frame.value=blade.frame??0;frame.setAttribute('aria-label','Blade texture frame');
  frame.oninput=()=>{const value=Number(frame.value);if(frame.value!==''&&frame.checkValidity()){blade.frame=value;commitAppearance();}};frameLabel.append(frame);group.append(frameLabel);
+ if(layoutOnly){group.open=true;help.textContent='Click a blade in the viewer to edit its color, size and placement.';return group;}
  const scope=document.createElement('p');scope.className='muted';scope.textContent='Persistent blade artwork only. No ignition, shutdown, swing trails or impacts. Animation uses native texture frames where available; static textures stay still.';group.append(scope);
  const editor=document.createElement('details');const editorTitle=document.createElement('summary');editorTitle.textContent='Edit individual elements';editor.append(editorTitle);
  const selection=document.createElement('select');selection.setAttribute('aria-label','Saber element');for(const [key,title] of saberGroups)selection.add(new Option(title,key));editor.append(selection);

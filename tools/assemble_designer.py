@@ -52,6 +52,19 @@ def assemble(b,r):
  for slot in slots:visit(slot['materialInfo'])
  return result
 
-if __name__=='__main__':
+if __name__=='__main__' and sys.argv[1]=='--session':
+ builder=Builder()
+ for line in sys.stdin:
+  try:
+   r=json.loads(line)
+   result=assemble(builder,r)
+   target=Path(r['output'])
+   temp=target.with_suffix('.tmp')
+   temp.write_text(json.dumps(result,allow_nan=False),encoding='utf-8')
+   temp.replace(target)
+   print('READY',flush=True)
+  except Exception as error:
+   print('ERROR '+json.dumps(str(error)),flush=True)
+elif __name__=='__main__':
  r=json.loads(Path(sys.argv[1]).read_text(encoding='utf-8'));result=assemble(Builder(),r)
  Path(r['output']).write_text(json.dumps(result,allow_nan=False),encoding='utf-8')

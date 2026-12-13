@@ -11,7 +11,7 @@ On first launch, select your extracted SWTOR Resources folder and your installed
 Star Wars: The Old Republic game folder. These can be changed in Settings.
 The app does not include game models, textures, animations, or extracted data.
 
-Settings live in %APPDATA%/SWTOR Model Viewer. Settings offers a generated-data
+Settings live in %APPDATA%/SWTOR Model Viewer Realtime. Settings offers a generated-data
 folder picker, storage usage, Clear preview cache, and a cache limit (2 GiB by
 default). Previews expire after 14 unused days by default. Catalogs and recovered
 resources use additional space; conversions need temporary working space.

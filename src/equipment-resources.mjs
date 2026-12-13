@@ -5,6 +5,7 @@ export function equipmentModelPath(template,body){return template.replaceAll('[b
 // Some art indexes file a face mesh under head/model. Correct only this known
 // directory mismatch, retaining the exact filename and body variant.
 export function equipmentModelAlternative(model){
+ if(model==='art/static/weapon/model/electroblade_low01_a01_v01.gr2')return model.replace('/static/','/dynamic/');
  return /^art\/dynamic\/head\/model\/face_[^/]+\.gr2$/.test(model)?model.replace('/head/model/','/face/model/'):null;
 }
 export async function inspectEquipmentModels(entry,exists){
@@ -18,7 +19,7 @@ export async function inspectEquipmentModels(entry,exists){
  const base=equipmentModelPath(entry.modelTemplates[0],entry.body);
  const unavailable=!models.length||missing.some(p=>entry.kind!=='armor'||p===base);
  const status=unavailable?'unavailable':missing.length?'partial':'available';
- const message=unavailable?`${entry.name} is unavailable for body ${entry.body}: required model files are absent from the extraction and installed archives.`:missing.length?`${entry.name}: ${missing.length} missing attachment${missing.length===1?'':'s'}; the appearance may be incomplete.`:'';
+ const message=unavailable?`${entry.name} is unavailable for body ${entry.body}: required model files are missing or contain no renderable mesh.`:missing.length?`${entry.name}: ${missing.length} missing attachment${missing.length===1?'':'s'}; the appearance may be incomplete.`:'';
  return {status,message,models,missing,remapped};
 }
 export async function availableEquipmentModels(entry, exists) {

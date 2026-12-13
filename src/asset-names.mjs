@@ -22,8 +22,15 @@ export function nameAsset(asset,names){
   const aliases=names[asset.id.toLowerCase()]||[];
   return {...asset,fileName:asset.name,name:aliases[0]||asset.name,aliases};
 }
-export function filterAssets(all,{query='',category='',offset=0}={}){
+export function filterAssets(all,{query='',category='',offset=0}={},categories=null){
   const q=query.toLowerCase().trim();
-  const matched=all.filter(a=>(!category||a.category===category)&&(!q||[a.id,a.name,...a.aliases].some(n=>n.toLowerCase().includes(q))));
-  return {total:matched.length,indexed:all.length,categories:[...new Set(all.map(a=>a.category))].sort(),items:matched.slice(offset,offset+80).map(a=>({...a,name:a.aliases.find(n=>q&&n.toLowerCase().includes(q))||a.name}))};
+  let total=0;
+  const matched=[];
+  for(const a of all){
+    if(category&&a.category!==category)continue;
+    if(q&&!a.id.toLowerCase().includes(q)&&!a.name.toLowerCase().includes(q)&&!a.aliases.some(n=>n.toLowerCase().includes(q)))continue;
+    if(total>=offset&&total<offset+80)matched.push(a);
+    total++;
+  }
+  return {total,indexed:all.length,categories:categories?categories.slice():[...new Set(all.map(a=>a.category))].sort(),items:matched.map(a=>({...a,name:a.aliases.find(n=>q&&n.toLowerCase().includes(q))||a.name}))};
 }

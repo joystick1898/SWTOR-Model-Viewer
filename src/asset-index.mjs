@@ -2,7 +2,7 @@ import fs from './resource-files.mjs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {assetNames,nameAsset,filterAssets} from './asset-names.mjs';
-let pending;
+let pending,categories;
 import {dataPath} from './runtime.mjs';
 const cache=dataPath('asset-index.json');
 async function modelFiles(resources){
@@ -20,10 +20,12 @@ export function assetIndex(resources){
   return pending??=Promise.all([modelFiles(resources),assetNames()]).then(([files,names])=>files.map(p=>{
     const id='art/'+p.replaceAll('\\','/'),name=path.basename(p,'.gr2');
     const body=name.match(/_(bma|bmn|bms|bmf|bfa|bfn|bfs|bfb)_/)?.[1]||null;
-    const segments=id.split('/');return {id,name,category:segments[1]==='dynamic'?segments[2]:segments[1],body};
-  }).map(a=>nameAsset(a,names)).sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id))).catch(error=>{pending=null;throw error;});
+    const segments=id.split('/');return nameAsset({id,name,category:segments[1]==='dynamic'?segments[2]:segments[1],body},names);
+  }).sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id))).catch(error=>{pending=null;throw error;});
 }
 export async function searchAssets(resources,{query='',category='',offset=0}={}){
   if(typeof query!=='string'||query.length>200||typeof category!=='string'||!Number.isSafeInteger(offset)||offset<0)throw Error('Invalid asset search');
-  return filterAssets(await assetIndex(resources),{query,category,offset});
+  const all=await assetIndex(resources);
+  categories??=[...new Set(all.map(a=>a.category))].sort();
+  return filterAssets(all,{query,category,offset},categories);
 }

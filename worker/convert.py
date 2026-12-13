@@ -5,6 +5,7 @@ from pathlib import Path
 import bpy,addon_utils
 from mathutils import Matrix,Vector,Quaternion
 sys.path.insert(0,str(Path(__file__).parent))
+from export_pose import linearize_action
 from materials import MaterialPipeline
 from equipment import attach_equipment
 from palette_controls import material_palettes
@@ -70,6 +71,7 @@ if state.get('weapon','none')!='none':
         group=obj.vertex_groups.new(name='RightWeapon');group.add(list(range(len(obj.data.vertices))),1,'REPLACE')
         obj.modifiers.new('Weapon socket','ARMATURE').object=arm
         meshes.append(obj);parts.append({'name':obj.name,'slot':'mainhand','bone':'RightWeapon'})
+pipeline.live_blades=request.get('mode','preview')=='preview'
 equipment_meshes,equipment_parts=attach_equipment(assembly.get('equipment',[]),arm,source,pipeline,resources,skins)
 meshes.extend(equipment_meshes);parts.extend(equipment_parts)
 space=Matrix(((1000,0,0,0),(0,0,-1000,0),(0,1000,0,0),(0,0,0,1)))
@@ -126,8 +128,7 @@ if state['rootMotion']:
         root.matrix_world=axis@converted(world['translations'][frame],world['rotations'][frame])@initial@axis.inverted()
         root.keyframe_insert('location',frame=frame+1);root.keyframe_insert('rotation_quaternion',frame=frame+1)
 for action in bpy.data.actions:
-    for curve in action.fcurves:
-        for key in curve.keyframe_points:key.interpolation='LINEAR'
+    linearize_action(action)
 scene=bpy.context.scene;scene.frame_start=1;scene.frame_end=motion['frames'];scene.render.fps=round(motion['fps']);scene.frame_set(1)
 if request['mode']=='preview':
     result=output/'preview.glb'

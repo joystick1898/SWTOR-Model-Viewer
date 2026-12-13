@@ -84,11 +84,11 @@ test('walker links come from native index and spec, with complete native track m
 });
 test('decoder rejects bad signatures and truncated native payloads',()=>{
   assert.throws(()=>readNativeJba(Buffer.alloc(88)));
-  const b=fs.readFileSync('G:/Old Republic Assets/resources/anim/humanoid/bmnnew/cb_pistol_normal_to_combat.jba');
+  const b=fs.readFileSync(config.resources+'/anim/humanoid/bmnnew/cb_pistol_normal_to_combat.jba');
   for(const size of [8,87,1000,b.length-1])assert.throws(()=>readNativeJba(b.subarray(0,size)));
 });
 test('native bind and animation contain finite complete data with stable mapping',()=>{
-  const base='G:/Old Republic Assets/resources/anim/humanoid/bmnnew/';
+  const base=config.resources+'/anim/humanoid/bmnnew/';
   const rig=readNativeRig(fs.readFileSync(base+'anim_library.mph'));
   const anim=readNativeJba(fs.readFileSync(base+'cb_pistol_normal_to_combat.jba'));
   const bones=mapBmnTracks(rig,anim.tracks);

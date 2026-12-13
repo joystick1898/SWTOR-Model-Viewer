@@ -1,8 +1,9 @@
+import {restPreview} from './rest-preview.js';
 import {organizeWorkspace} from './workspace.js';
 organizeWorkspace();
 import {resizablePanels} from './panels.js';
 resizablePanels();
-import {saberMaterial,updateSaberTime} from './saber-material.js';
+import {saberMaterial,saberClocks} from './saber-material.js';
 import {saberFXMaterial} from './saber-fx-material.js';
 import {nativeDesigner} from './designer.js';
 import {liveEquipment} from './live-equipment.js';
@@ -26,13 +27,29 @@ let model,mixer,meta,state,catalog,busy=false,playing=false,wire=false,elapsed=0
 let workspace='designer',draft,assetOffset=0,assetTotal=0,searchSequence=0,assetMeta;
 function status(message){$('status').textContent=message;}
 api.progress(status);
-const designerUI=nativeDesigner(api,{getState:currentState,apply:load,status});
-const equipmentEditor=liveEquipment({scene,camera,renderer,orbit:controls,getContext:()=>({equipment:(workspace==='designer'?state?.equipment:assetMeta?.equipment)||[]}),setEntry:(i,value)=>{if(workspace==='designer')state.equipment[i]=value;else assetMeta.equipment[i]=value;},pause:()=>{playing=false;$('play').textContent='Play';},status,prepare:async(i,value)=>{const equipment=structuredClone((workspace==='designer'?state:assetMeta).equipment||[]);equipment[i]=value;const time=elapsed;const pos=camera.position.clone(),target=controls.target.clone();const ok=workspace==='designer'?await load({...currentState(),equipment}):await loadAsset(assetMeta,{clip:assetMeta.clip,material:assetMeta.material,equipment});if(ok){seek(time);camera.position.copy(pos);controls.target.copy(target);equipmentEditor.select(i);}return ok;}});
-const refreshEquipmentPanel=equipmentUI(api,()=>({identity:workspace+":"+(workspace==="designer"?(state?.designer?.species||"legacy")+":"+(state?.designer?.body||state?.appearance?.body)+":"+(state?.designer?.sourceNpc||""):assetMeta?.id||""),body:workspace==='designer'?(state?.designer?.body||state?.appearance?.body):activeMeta()?.profile,labels:activeMeta()?.equipmentLabels||{},warnings:activeMeta()?.equipmentWarnings||[],parts:activeMeta()?.parts||[],components:activeMeta()?.equipmentComponents||{},bones:activeMeta()?.bones||[],equipment:workspace==='designer'?state?.equipment:assetMeta?.equipment}),async equipment=>{const time=elapsed;const ok=workspace==='designer'?await load({...currentState(),equipment}):await loadAsset(assetMeta,{clip:assetMeta.clip,material:assetMeta.material,equipment});if(ok)seek(time);return ok;});
-function refreshEquipment(){refreshExpressions();refreshEquipmentPanel();equipmentEditor.bind(model,activeMeta());}
+const rest=restPreview(api,dispose);
+const live=()=>workspace==='designer'&&state?.version===2&&!catalog?.smoke;
+function pendingEdits(){
+ if(!live())return false;
+ if(designerUI.dirty()||refreshEquipmentPanel.dirty()){
+  status('Wait for the preview to finish or revert pending changes before saving or exporting.');
+  return true;
+ }
+ return false;
+}
+function editCharacter(next){return load({...next,clip:null,expression:null,time:0},true)}
+const designerUI=nativeDesigner(api,{getState:currentState,apply:next=>live()?editCharacter(next):load(next),live,status});
+const equipmentEditor=liveEquipment({onPick:i=>refreshEquipmentPanel.selectLive(i),scene,camera,renderer,orbit:controls,getContext:()=>({equipment:(workspace==='designer'?state?.equipment:assetMeta?.equipment)||[]}),setEntry:(i,value)=>{if(workspace==='designer')state.equipment[i]=value;else assetMeta.equipment[i]=value;refreshEquipmentPanel.syncLive(i,value);},pause:()=>{playing=false;$('play').textContent='Play';},status,prepare:async(i,value)=>{const equipment=structuredClone((workspace==='designer'?state:assetMeta).equipment||[]);equipment[i]=value;const time=elapsed;const pos=camera.position.clone(),target=controls.target.clone();const ok=workspace==='designer'?await load({...currentState(),equipment}):await loadAsset(assetMeta,{clip:assetMeta.clip,material:assetMeta.material,equipment});if(ok){seek(time);camera.position.copy(pos);controls.target.copy(target);equipmentEditor.select(i);}return ok;}});
+const refreshEquipmentPanel=equipmentUI(api,()=>({identity:workspace+":"+(workspace==="designer"?(state?.designer?.species||"legacy")+":"+(state?.designer?.body||state?.appearance?.body)+":"+(state?.designer?.sourceNpc||""):assetMeta?.id||""),body:workspace==='designer'?(state?.designer?.body||state?.appearance?.body):activeMeta()?.profile,labels:activeMeta()?.equipmentLabels||{},warnings:activeMeta()?.equipmentWarnings||[],parts:activeMeta()?.parts||[],components:activeMeta()?.equipmentComponents||{},bones:activeMeta()?.bones||[],equipment:workspace==='designer'?state?.equipment:assetMeta?.equipment}),async equipment=>{if(live()){
+ const withoutBlades=items=>JSON.stringify(items.map(({blade,...item})=>item));
+ const next={...currentState(),equipment};
+ return withoutBlades(equipment)===withoutBlades(state.equipment)?load(next,true):editCharacter(next);
+}const time=elapsed;const ok=workspace==='designer'?await load({...currentState(),equipment}):await loadAsset(assetMeta,{clip:assetMeta.clip,material:assetMeta.material,equipment});if(ok)seek(time);return ok;},live,rest);
+let clocks=new Set();
+function refreshEquipment(){$('equipmentDialog').hidden=workspace!=='designer'&&!assetMeta;refreshExpressions();refreshEquipmentPanel();equipmentEditor.bind(model,activeMeta(),refreshEquipmentPanel.selectedIndex());clocks=saberClocks(model);}
 function refreshExpressions(){
  const data=activeMeta(),options=data?.expressions||[];
- $('expressionPanel').hidden=workspace==='browser';
+ $('expressionPanel').hidden=workspace==='browser'||!data;
  $('expressionSelect').replaceChildren(new Option('Animation default',''),new Option('Neutral','neutral'),...options.map(e=>new Option(e.label,e.id)));
  $('expressionSelect').value=(workspace==='designer'?state?.expression:data?.expression)||'';
  $('expressionSelect').disabled=busy;
@@ -53,7 +70,7 @@ function activeMeta(){return workspace!=='designer'?assetMeta:meta;}
 function seek(value){const duration=activeMeta()?.duration||0;elapsed=Math.max(0,Math.min(duration,value));mixer?.setTime(elapsed);$('timeline').value=String(elapsed);$('time').textContent=`${elapsed.toFixed(2)} / ${duration.toFixed(2)} s`;}
 function currentState(){return {...state,time:elapsed,exportRig:$('exportRig').checked};}
 function frameModel(){if(!model)return;model.updateMatrixWorld(true);const box=new THREE.Box3();model.traverse(o=>{if(o.isMesh&&o.visible){if(o.isSkinnedMesh)o.computeBoundingBox();else o.geometry.computeBoundingBox();const bounds=(o.isSkinnedMesh?o.boundingBox:o.geometry.boundingBox).clone().applyMatrix4(o.matrixWorld);box.union(bounds);}});if(box.isEmpty())return;const center=box.getCenter(new THREE.Vector3());const size=box.getSize(new THREE.Vector3());const distance=Math.max(...size.toArray())*1.75;controls.target.copy(center);camera.position.copy(center).add(new THREE.Vector3(distance*.35,distance*.15,distance));controls.update();}
-function visibleParts(){if(!model)return;for(const part of meta.parts){const node=model.getObjectByName(part.name);if(node)node.visible=!state.hidden.includes(part.name);}}
+function visibleParts(){if(!model)return;for(const part of meta.parts){const node=model.getObjectByName(part.name)||model.getObjectByName(part.name.replaceAll('.',''));if(node)node.visible=!state.hidden.includes(part.name);}}
 function fillParts(){
   $('parts').replaceChildren();let last='';
   for(const part of meta.parts){
@@ -67,28 +84,33 @@ function configureSaberMaterials(root,details=[]){
  const records=new Map(details.map(m=>[m.name,m]));
  root.traverse(o=>{if(!o.isMesh)return;const array=Array.isArray(o.material);const materials=array?o.material:[o.material];const converted=materials.map(m=>records.get(m.name)?.saberFX?saberFXMaterial(m,records.get(m.name)):m.name.startsWith('Saber ')?saberMaterial(m):m);o.material=array?converted:converted[0];const fx=records.get(materials[0]?.name)?.saberFX;if(fx)o.renderOrder=fx.channel==='core'?1:2;});
 }
-function dispose(root){const textures=new Set(),materials=new Set();root.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m);});for(const m of materials){for(const value of Object.values(m))if(value?.isTexture)textures.add(value);for(const u of Object.values(m.uniforms||{}))if(u.value?.isTexture)textures.add(u.value);m.dispose();}for(const t of textures){t.dispose();t.image?.close?.();}}
-async function load(next){
+function dispose(root){if(root.userData.modular){root.clear();return;}root.traverse(o=>o.skeleton?.dispose());const textures=new Set(),materials=new Set();root.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m);});for(const m of materials){for(const value of Object.values(m))if(value?.isTexture)textures.add(value);for(const u of Object.values(m.uniforms||{}))if(u.value?.isTexture)textures.add(u.value);m.dispose();}for(const t of textures){t.dispose();t.image?.close?.();}}
+async function load(next,keepView=false){
   if(busy)return false;
-  lock(true);playing=false;$('play').textContent='Play';status('Loading native clip…');
+  lock(true);playing=false;$('play').textContent='Play';status(next.clip===null?'Preparing appearance…':'Loading native clip…');
   try{
-    const newCatalog=await api.catalog(next.designer?.body||next.appearance?.body||'bmn');
-    const result=await api.preview(next);
+    const newCatalog=keepView?catalog:await api.catalog(next.designer?.body||next.appearance?.body||'bmn');
+    const modular=!catalog?.smoke&&next.version===2&&next.clip===null&&!next.expression?await rest.load(next):null;
+    const result=modular?.result||await api.preview(next);
+    let gltf=modular?.gltf;
+    if(!gltf){
     const bytes=result.bytes;const buffer=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
     const manager=new THREE.LoadingManager();const failed=[];manager.onError=url=>failed.push(url);
-    const gltf=await new GLTFLoader(manager).parseAsync(buffer,'');
+    gltf=await new GLTFLoader(manager).parseAsync(buffer,'');
     if(failed.length)throw Error(`Failed to load ${failed.length} embedded textures`);
     if(!gltf.animations.length)throw Error('Preview contains no animation');
+    }
     if(model){equipmentEditor.clear();scene.remove(model);mixer?.stopAllAction();dispose(model);}
     model=gltf.scene;configureSaberMaterials(model,result.materialDetails);model.scale.setScalar(10);model.updateMatrixWorld(true);
     const box=new THREE.Box3().setFromObject(model);model.position.y-=box.min.y;scene.add(model);
-    mixer=new THREE.AnimationMixer(model);gltf.animations.forEach(clip=>mixer.clipAction(clip).play());
+    mixer=modular?null:new THREE.AnimationMixer(model);gltf.animations.forEach(clip=>mixer.clipAction(clip).play());
     catalog=newCatalog;if(result.clips)catalog.clips=result.clips;meta=result;state={...(result.state||next),appearance:result.appearance,hidden:[...next.hidden]};$('timeline').max=String(meta.duration);$('rootMotion').checked=state.rootMotion;$('exportRig').checked=state.exportRig!==false;
     $('clipTitle').textContent=(state.clip||'Rest pose').replace('.jba','').replaceAll('_',' ');
-    visibleParts();fillParts();seek(state.time);frameModel();renderClips();
+    visibleParts();fillParts();seek(state.time);if(!keepView)frameModel();renderClips();
     if(state.version!==2)syncDesigner();await designerUI.sync(state,meta.parts);$('nativeWarnings').textContent=(result.warnings||[]).join('\n');$('nativeWarnings').hidden=!result.warnings?.length;$('legacyDesigner').hidden=state.version===2;$('gear').replaceChildren();$('gear').textContent=state.designer?.sourceNpc?'Customized NPC appearance':state.version===2?'Unequipped base + equipment layers':'Base outfit + independent equipment layers';$('materialNote').textContent='Baked SWTOR materials · 512 px';
     $('profileInfo').textContent=meta.profile+' · '+meta.boneCount+' bones';$('sockets').textContent=meta.sockets.join(' · ');
     model.traverse(o=>{if(o.isMesh)for(const m of Array.isArray(o.material)?o.material:[o.material])m.wireframe=wire;});
+    if(modular){$('materialNote').textContent='Rest pose · Live appearance preview';status('Ready · '+meta.parts.length+' parts · Rest pose');return true;}
     status(`Ready · ${meta.parts.length} parts · ${meta.frames} frames · native animation`);return true;
   }catch(error){status(error.message);$('rootMotion').checked=state?.rootMotion||false;return false;}
   finally{lock(false);refreshEquipment();}
@@ -133,11 +155,12 @@ $('applyAppearance').onclick=()=>{
 };
 $('resetAppearance').onclick=()=>load({...currentState(),appearance:{...catalog.defaultState.appearance},hidden:[],time:0,clip:catalog.defaultState.clip});
 async function switchWorkspace(next){
-  if(busy||next===workspace)return;if(workspace==='designer')state.time=elapsed;playing=false;$('play').textContent='Play';equipmentEditor.clear();workspace=next;
+  if(busy||next===workspace)return;if(workspace==='designer')state.time=elapsed;playing=false;$('play').textContent='Play';equipmentEditor.clear();clocks.clear();workspace=next;
   document.body.dataset.workspace=next;const browser=next!=='designer';characterAnimation.hidden=browser;browserAnimation.hidden=!browser;designerAnimationSettings.hidden=browser;equipmentClose.onclick();for(const id of ['characterLibrary','designerPanel'])$(id).hidden=browser;$('assetLibrary').hidden=next!=='browser';$('npcLibrary').hidden=next!=='npc';$('assetPanel').hidden=!browser;
   $('resourceKind').textContent=next==='npc'?'NPC BROWSER':'ASSET BROWSER';$('resourceHeading').textContent=next==='npc'?'Character details':'Resource details';$('resourceHelp').textContent=next==='npc'?'Choose a character variant, select an animation, then export the current pose.':'Names here are resource filenames. Use NPC Browser to look up named characters.';$('assetMaterialControls').hidden=next==='npc';
   $('designerTab').classList.toggle('selected',!browser);$('browserTab').classList.toggle('selected',next==='browser');$('npcTab').classList.toggle('selected',next==='npc');lock(false);
-  if(browser){if(model){equipmentEditor.clear();scene.remove(model);mixer?.stopAllAction();dispose(model);}model=null;mixer=null;assetMeta=null;seek(0);$('clipTitle').textContent='Choose a resource';$('materialNote').textContent='Textures and animations from local assets';$('assetAnimationSearch').value='';renderAssetClips();$('assetDetails').textContent='Choose a '+(next==='npc'?'character':'resource');$('assetNotes').textContent='';lock(false);if(next==='browser')await searchAssets();else await searchNpcs();}else await load({...state,time:state.time});refreshExpressions();
+  $('equipmentDialog').hidden=browser;
+  if(browser){if(model){equipmentEditor.clear();scene.remove(model);mixer?.stopAllAction();dispose(model);}model=null;mixer=null;assetMeta=null;seek(0);$('clipTitle').textContent=next==='npc'?'Choose a character':'Choose a model';status($('clipTitle').textContent+' to preview');$('materialNote').textContent='Textures and animations from local assets';$('assetAnimationSearch').value='';renderAssetClips();$('assetDetails').textContent='Choose a '+(next==='npc'?'character':'resource');$('assetNotes').textContent='';lock(false);if(next==='browser')await searchAssets();else await searchNpcs();}else await load({...state,time:state.time});refreshExpressions();
 }
 $('designerTab').onclick=()=>switchWorkspace('designer');$('browserTab').onclick=()=>switchWorkspace('browser');$('npcTab').onclick=()=>switchWorkspace('npc');
 $('npcToDesigner').onclick=async()=>{
@@ -159,7 +182,7 @@ async function searchNpcs(){
     $('npcItems').replaceChildren();
     for(const npc of result.items){
       const button=document.createElement('button');button.className='clip';
-      const name=document.createElement('span');name.className='assetName';name.textContent=npc.name;
+      const name=document.createElement('span');name.className='assetName';name.textContent=/[\p{L}\p{N}]/u.test(npc.name||'')?npc.name:npc.fqn||'Unnamed NPC';
       const detail=document.createElement('span');detail.className='assetMeta';detail.textContent=`Level ${npc.level} / ${npc.body||'unresolved'} / variant ${npc.variant}`+(npc.ready?'':' / unavailable');
       button.title=npc.fqn+(npc.error?' / '+npc.error:'');button.append(name,detail);
       button.onclick=async()=>{if(await loadAsset(npc)){for(const item of $('npcItems').children)item.classList.remove('active');button.classList.add('active');}};$('npcItems').append(button);
@@ -206,9 +229,32 @@ function matchingClips(clips,query){
   const normalize=value=>value.toLowerCase().replaceAll('_',' ').trim().replace(/\s+/g,' ');
   return clips.filter(name=>normalize(name).includes(normalize(query)));
 }
+let npcClipOffset=0,npcClipResource=null;
 function renderAssetClips(){
   const clips=assetMeta?.clips||[],selected=assetMeta?.clip||'';
   const matches=matchingClips(clips,$('assetAnimationSearch').value);
+  const npc=workspace==='npc';
+  if(npcClipResource!==assetMeta?.id){npcClipOffset=0;npcClipResource=assetMeta?.id;}
+  $('assetAnimation').hidden=npc;$('npcClips').hidden=!npc;$('npcClipsPager').hidden=!npc;
+  if(npc){
+    npcClipOffset=Math.min(npcClipOffset,Math.max(0,Math.ceil(matches.length/100)-1)*100);
+    $('npcClipsPrevious').disabled=npcClipOffset===0;$('npcClipsNext').disabled=npcClipOffset+100>=matches.length;
+    $('assetAnimationCount').textContent=`${matches.length.toLocaleString()} clips · ${matches.length?npcClipOffset+1:0}–${Math.min(npcClipOffset+100,matches.length)} · page ${Math.floor(npcClipOffset/100)+1} of ${Math.max(1,Math.ceil(matches.length/100))}`;
+    $('npcClips').replaceChildren();
+    for(const clip of ['',...matches.slice(npcClipOffset,npcClipOffset+100)]){
+      const pending=assetMeta?.unsupportedClips.includes(clip),button=document.createElement('button');
+      button.className='clip'+(clip===selected?' active':'');button.title=clip;
+      button.textContent=clip?clip.replace('.jba','').replaceAll('_',' ')+(pending?' · mapping pending':''):'Rest pose';
+      button.disabled=!assetMeta||pending;
+      button.onclick=()=>assetMeta&&loadAsset(assetMeta,{material:assetMeta.material,clip:clip||null});
+      $('npcClips').append(button);
+    }
+    // Keep the existing selection control in sync for programmatic callers.
+    $('assetAnimation').replaceChildren(new Option('Rest pose',''));
+    if(selected)$('assetAnimation').add(new Option(selected,selected));
+    $('assetAnimation').value=selected;
+    return;
+  }
   const pinned=selected&&!matches.includes(selected);
   $('assetAnimation').replaceChildren(new Option('Rest pose',''));
   for(const clip of [...(pinned?[selected]:[]),...matches]){
@@ -219,7 +265,9 @@ function renderAssetClips(){
   $('assetAnimation').value=selected;
   $('assetAnimationCount').textContent=`${matches.length.toLocaleString()} of ${clips.length.toLocaleString()} animations${pinned?' · current animation kept':''}`;
 }
-$('assetAnimationSearch').oninput=renderAssetClips;
+$('assetAnimationSearch').oninput=()=>{npcClipOffset=0;renderAssetClips();$('npcClips').scrollTop=0;};
+$('npcClipsPrevious').onclick=()=>{npcClipOffset=Math.max(0,npcClipOffset-100);renderAssetClips();$('npcClips').scrollTop=0;};
+$('npcClipsNext').onclick=()=>{npcClipOffset+=100;renderAssetClips();$('npcClips').scrollTop=0;};
 $('assetAnimation').onchange=()=>assetMeta&&loadAsset(assetMeta,{material:assetMeta.material,clip:$('assetAnimation').value||null});
 $('assetMaterial').onchange=()=>assetMeta&&loadAsset(assetMeta,{material:$('assetMaterial').value||null,clip:assetMeta.clip});
 let searchTimer;$('assetSearch').oninput=()=>{clearTimeout(searchTimer);assetOffset=0;searchTimer=setTimeout(searchAssets,200);};$('assetCategory').onchange=()=>{assetOffset=0;searchAssets();};
@@ -243,10 +291,11 @@ $('wire').onclick=()=>{wire=!wire;$('wire').setAttribute('aria-pressed',String(w
 $('rootMotion').onchange=()=>load({...currentState(),rootMotion:$('rootMotion').checked});
 
 $('exportRig').onchange=()=>{state.exportRig=$('exportRig').checked;};
-$('save').onclick=async()=>{try{const file=await api.save(currentState());if(file)status('Pose saved: '+file);}catch(e){status(e.message);}};
+$('save').onclick=async()=>{if(pendingEdits())return;try{const file=await api.save(currentState());if(file)status('Pose saved: '+file);}catch(e){status(e.message);}};
 $('open').onclick=async()=>{try{const preset=await api.load();if(preset)await load(preset);}catch(e){status(e.message);}};
-$('export').onclick=async()=>{lock(true);playing=false;$('play').textContent='Play';try{const file=workspace!=='designer'?(workspace==='npc'?await api.exportNpc(assetMeta.id,{expression:assetMeta.expression,clip:assetMeta.clip,time:elapsed,equipment:assetMeta.equipment||[],exportRig:$('assetExportRig').checked}):await api.exportAsset(assetMeta.id,{material:assetMeta.material,clip:assetMeta.clip,time:elapsed,equipment:assetMeta.equipment||[],exportRig:$('assetExportRig').checked})):await api.export(currentState());if(file)status('Posed FBX and materials saved: '+file);}catch(e){status(e.message);}finally{lock(false);refreshEquipment();}};
+$('export').onclick=async()=>{if(pendingEdits())return;lock(true);playing=false;$('play').textContent='Play';try{const file=workspace!=='designer'?(workspace==='npc'?await api.exportNpc(assetMeta.id,{expression:assetMeta.expression,clip:assetMeta.clip,time:elapsed,equipment:assetMeta.equipment||[],exportRig:$('assetExportRig').checked}):await api.exportAsset(assetMeta.id,{material:assetMeta.material,clip:assetMeta.clip,time:elapsed,equipment:assetMeta.equipment||[],exportRig:$('assetExportRig').checked})):await api.export(currentState());if(file)status('Posed FBX and materials saved: '+file);}catch(e){status(e.message);}finally{lock(false);refreshEquipment();}};
 $('exportZG').onclick=async()=>{
+  if(pendingEdits())return;
   if(busy||workspace==='browser'||workspace==='npc'&&!assetMeta)return;
   lock(true);playing=false;$('play').textContent='Play';
   try{
@@ -257,7 +306,7 @@ $('exportZG').onclick=async()=>{
 };
 new ResizeObserver(()=>{const r=$('viewport').getBoundingClientRect();renderer.setSize(r.width,r.height);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();}).observe($('viewport'));
 let previous=performance.now();
-function animate(now){const dt=Math.min((now-previous)/1000,.1);previous=now;const duration=activeMeta()?.duration;if(playing&&duration)seek((elapsed+dt*Number($('speed').value))%duration);controls.update();updateSaberTime(scene,now/1000);renderer.render(scene,camera);requestAnimationFrame(animate);}requestAnimationFrame(animate);
+function animate(now){const dt=Math.min((now-previous)/1000,.1);previous=now;const duration=activeMeta()?.duration;if(playing&&duration)seek((elapsed+dt*Number($('speed').value))%duration);controls.update();for(const clock of clocks)clock.value=now/1000;renderer.render(scene,camera);requestAnimationFrame(animate);}requestAnimationFrame(animate);
 try{
   catalog=await api.catalog();state=catalog.defaultState;
   if(catalog.smoke&&!catalog.smokeEquipment)state={...state,weapon:'blaster_high02_a03'};
@@ -265,7 +314,7 @@ try{
   if(catalog.smokeHair)state={...state,clip:'am_env_idle_hot_02.jba',appearance:{...state.appearance,body:'bfn',hair:5}};
   for(const item of catalog.gear){const div=document.createElement('div');div.textContent=item.name;$('gear').append(div);}
   if(catalog.smokeNativePreset)state=catalog.smokeNativePreset;
-  if(!catalog.smoke){const native=await api.designerOptions({species:'human',body:'bmn'});state={...state,version:2,character:'native-designer',designer:native.designer};}
+  if(!catalog.smoke){const native=await api.designerOptions({species:'human',body:'bmn'});state={...state,version:2,character:'native-designer',clip:null,designer:native.designer};}
   renderClips();const loaded=await load(state);
   if(catalog.smoke){
     if(!loaded)throw Error('Initial preview failed: '+$('status').textContent);
@@ -421,9 +470,10 @@ if(catalog.smokeStretch){
         if(assetMeta.expression!=='ad_face_anger_pose_01.jba')throw Error('NPC expression selection failed');
       }
       const initialClip=assetMeta.clip;
-      $('assetAnimation').value='';if(!await $('assetAnimation').onchange()||assetMeta.clip!==null||assetMeta.duration!==0)throw Error('NPC rest pose selection failed');
+      if(!await $('npcClips').firstElementChild.onclick()||assetMeta.clip!==null||assetMeta.duration!==0)throw Error('NPC rest pose selection failed');
       const testClip=assetMeta.clips.includes('mv_walk_forward.jba')?'mv_walk_forward.jba':initialClip;
-      $('assetAnimation').value=testClip;if(!await $('assetAnimation').onchange()||assetMeta.clip!==testClip)throw Error('NPC animation selection failed');
+      $('assetAnimationSearch').value=testClip;$('assetAnimationSearch').oninput();
+      if(!await [...$('npcClips').children].find(button=>button.title===testClip).onclick()||assetMeta.clip!==testClip)throw Error('NPC animation selection failed');
       const meshes=[];model.traverse(o=>{if(o.isSkinnedMesh)meshes.push(o);});
       const sample=()=>{model.updateMatrixWorld(true);return meshes.flatMap(mesh=>{mesh.skeleton.update();return [0,Math.floor(mesh.geometry.attributes.position.count/2)].map(i=>{const p=new THREE.Vector3().fromBufferAttribute(mesh.geometry.attributes.position,i);mesh.applyBoneTransform(i,p);return p.applyMatrix4(mesh.matrixWorld);});});};
       seek(0);const first=sample();seek(assetMeta.duration*.4);const motion=Math.max(0,...sample().map((p,i)=>p.distanceTo(first[i])));

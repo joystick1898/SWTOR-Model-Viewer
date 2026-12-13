@@ -7,9 +7,8 @@ components retain their own licenses. The app is free community software.
 
 ## Release status
 
-Version **0.2.6** adds native dye selection, NPC animation pagination, and the
-Windows Blender startup compatibility fix. See [release notes](RELEASE-NOTES-0.2.6.md).
-The Windows ZIP and checksum publish first; the separate Sources ZIP follows later.
+Version **1.0.0** adds realtime editing and Blender 5 support. See [release notes](RELEASE-NOTES-1.0.0.md).
+Distribute both archives and their checksums together.
 Keep earlier releases and assets intact. Update the version, changelog, README
 and user guide together. Verify the portable package before publishing it.
 
@@ -20,8 +19,8 @@ archives. The Windows package retains its embedded viewer source and notices.
 ## Build
 
 On Windows x64, install Node.js/npm and configure `development.local.json` using
-`development.example.json`. The tested build runtimes are Blender 4.3.2,
-Python 3.14.7 and the SWTOR Slicers GR2 importer 4.0.7. Then run:
+`development.example.json`. The tested build runtimes are Blender 5.2.2,
+Python 3.14.7 and the SWTOR Slicers GR2 importer 4.2.1. Then run:
 
 ```powershell
 npm ci
@@ -80,9 +79,9 @@ their runtime locations. [Contributors](../CONTRIBUTORS.md) credits ZeroGravitas
 SWTOR Slicers and the other upstream projects. An AI disclosure appears during
 setup and in START-HERE.
 
-Blender 4.3.2 source and Blender's official 4.3.0 library-source collection are
-included in the companion archive. Their dependency version definitions match.
-The installed Blender build identifies commit `32f5fdce0a0a`. The source manifest
+Blender 5.2.2 source and Blender's official 5.2.0 library-source collection are
+included in the companion archive. Their dependency versions match.
+The installed Blender build identifies commit `d13f752e3b9c`. The source manifest
 records the official download URLs, upstream checksums and local SHA-256 hashes.
 
 The source snapshot excludes local configuration, generated output, caches,

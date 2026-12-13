@@ -1,6 +1,19 @@
 # Changelog
 
-## 0.2.6 — 2026-10-31
+## 1.0.0 â€” 2026-12-12
+
+- Cycle through appearance choices with the arrow keys. Character changes return the preview to rest pose.
+- Click an attachment or blade to move or rotate it. Adjust blade length, width and colors live. Ctrl+Z undoes live equipment edits.
+- Search equipment by in-game name, filename or global ID. Improved multipart attachments, model availability checks and search performance.
+- Refresh catalogs from installed archives and use Blender 5.2.2 LTS with GR2 4.2.1 for conversion.
+
+Extract the complete Windows ZIP to a new folder. This build uses a separate
+SWTOR Model Viewer Realtime settings folder. Select Resources and your game
+installation on first launch. Keep your previous presets and exports.
+The app is unsigned. Game data is not included. FBX exports a pose, not an
+animation. Some game records lack usable models, names or effects.
+
+## 0.2.6 -- 2026-10-31
 
 - Add a searchable native Dye slot picker to piece color menus, using names and
   primary/secondary swatches from the installed game. Single-channel dyes preserve

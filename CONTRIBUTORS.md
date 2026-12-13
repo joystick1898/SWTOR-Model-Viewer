@@ -24,7 +24,7 @@ repository contributor listing, retrieved October 6, 2026, additionally lists:
 - [Jedipedia](https://github.com/Jedipedia)
 
 These are current upstream repository credits, not a claim that each person
-contributed to the specific bundled 4.0.7 files or to this viewer. GitHub's list
+contributed to the specific bundled 4.2.1 files or to this viewer. GitHub's list
 can omit earlier authors and unlinked commits. Existing copyright headers and
 upstream acknowledgments must be preserved. Retrieval metadata is recorded in
 [release/upstream-attribution.json](release/upstream-attribution.json).

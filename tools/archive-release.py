@@ -1,5 +1,5 @@
 """Create the portable release ZIP without including development data."""
-import json,zipfile,hashlib
+import json,zipfile,hashlib,sys
 from pathlib import Path
 project=Path(__file__).resolve().parents[1]
 latest=project/'dist/latest.json';build=json.loads(latest.read_text(encoding='utf-8'))
@@ -15,6 +15,11 @@ digest=hashlib.sha256()
 with destination.open('rb') as f:
     while chunk:=f.read(1024*1024):digest.update(chunk)
 build.update(zip=str(destination),zipBytes=destination.stat().st_size,sha256=digest.hexdigest())
+if '--windows-only' in sys.argv:
+    latest.write_text(json.dumps(build,indent=2),encoding='utf-8')
+    destination.with_suffix('.zip.sha256').write_text(digest.hexdigest()+'  '+destination.name+'\n',encoding='utf-8')
+    print(json.dumps(build,indent=2))
+    sys.exit(0)
 source_directory=Path(build['sourceDirectory']).resolve()
 if not source_directory.is_relative_to((project/'dist').resolve()):raise ValueError('Sources must be inside dist')
 source_zip=destination.with_name('SWTOR-Model-Viewer-'+build['version']+'-Sources.zip')

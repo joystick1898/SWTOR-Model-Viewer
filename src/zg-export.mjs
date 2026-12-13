@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
+import {blenderEnvironment} from './blender-runtime.mjs';
 import {randomUUID} from 'node:crypto';
 import {config,project,dataPath} from './runtime.mjs';
 
@@ -12,7 +13,7 @@ export async function prepareZGExport(assembly,state,notify=()=>{}){
     await fs.writeFile(input,JSON.stringify({...config,assembly,state,output}));
     notify('Translating character materials and checking ZG dependencies…');
     await new Promise((resolve,reject)=>{
-      const child=spawn(config.blender,['--background','--factory-startup','--disable-autoexec','--python-exit-code','1','--python',path.join(project,'worker/export_zg.py'),'--',input],{cwd:project,windowsHide:true});
+      const child=spawn(config.blender,['--background','--factory-startup','--disable-autoexec','--python-exit-code','1','--python',path.join(project,'worker/export_zg.py'),'--',input],{cwd:project,windowsHide:true,env:blenderEnvironment()});
       let log='',timedOut=false;
       const append=d=>{log=(log+d.toString()).slice(-16000);};
       child.stdout.on('data',append);child.stderr.on('data',append);

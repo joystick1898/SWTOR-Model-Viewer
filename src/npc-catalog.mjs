@@ -1,3 +1,4 @@
+import {idleCache} from './idle-cache.mjs';
 import {config,dataPath} from './runtime.mjs';
 import fs from './resource-files.mjs';
 import path from 'node:path';
@@ -9,6 +10,7 @@ const project=fileURLToPath(new URL('../',import.meta.url));
 const folder=dataPath('local-npcs');
 const overlay=dataPath('npc-resources');
 let pending;
+const indexedText=idleCache(items=>items.map(npcText));
 async function localCatalog(){
   if(!pending)pending=(async()=>{
     try{await fs.access(path.join(folder,'catalog.json'));}catch{
@@ -22,17 +24,23 @@ async function localCatalog(){
   })().catch(e=>{pending=null;throw e;});
   return pending;
 }
-export function filterNpcs(items,query='',offset=0){
+const compareNpc=(a,b)=>Number(b.ready)-Number(a.ready)||a.name.localeCompare(b.name)||a.fqn.localeCompare(b.fqn)||a.variant-b.variant;
+const npcText=n=>(n.name+' '+n.fqn).toLowerCase().replaceAll('_',' ');
+export function filterNpcs(items,query='',offset=0,text=null){
   if(typeof query!=='string'||query.length>120||!Number.isInteger(offset)||offset<0)throw Error('Invalid NPC search');
   const words=query.toLowerCase().replaceAll('_',' ').trim().split(/\s+/).filter(Boolean);
-  const matches=items.filter(n=>words.every(w=>(n.name+' '+n.fqn).toLowerCase().replaceAll('_',' ').includes(w)));
-  matches.sort((a,b)=>Number(b.ready)-Number(a.ready)||a.name.localeCompare(b.name)||a.fqn.localeCompare(b.fqn)||a.variant-b.variant);
+  const matches=words.length?items.filter((n,i)=>{
+    const value=text?text[i]:npcText(n);
+    return words.every(w=>value.includes(w));
+  }):text?items:items.slice();
+  if(!text)matches.sort(compareNpc);
   return {items:matches.slice(offset,offset+80),total:matches.length,offset,pageSize:80};
 }
 export async function searchNpcs(value){
   const {query='',offset=0}=typeof value==='string'?{query:value}:value||{};
   const catalog=await localCatalog();
-  return {...filterNpcs(catalog.items,query,offset),indexed:catalog.items.length,summary:catalog.summary,source:'Local game files'};
+  if(!catalog.sorted){catalog.items.sort(compareNpc);catalog.sorted=true;}
+  return {...filterNpcs(catalog.items,query,offset,indexedText(catalog.items)),indexed:catalog.items.length,summary:catalog.summary,source:'Local game files'};
 }
 export async function npcRecord(id){
   if(typeof id!=='string'||!/^\d{16,20}-\d+$/.test(id))throw Error('Invalid local NPC selection');

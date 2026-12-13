@@ -2,7 +2,7 @@ import bpy,sys,addon_utils,json
 from pathlib import Path
 from mathutils import Vector
 sys.path.insert(0,str(Path('worker').resolve()));from sabers import estimated_emitters,emitters
-sys.path.insert(0,'C:/Users/BRShe/AppData/Roaming/Blender Foundation/Blender/4.3/scripts/addons');addon_utils.enable('io_scene_gr2',default_set=True)
+sys.path.insert(0, bpy.utils.user_resource('SCRIPTS', path='addons'));addon_utils.enable('io_scene_gr2',default_set=True)
 p=bpy.context.preferences.addons['io_scene_gr2'].preferences;p.gr2_scale_object=False;p.gr2_apply_axis_conversion=False
 root=Path('G:/Old Republic Assets/resources');audit=json.loads(Path('reports/saber-emitter-audit.json').read_text());results=[]
 for row in audit['results']:

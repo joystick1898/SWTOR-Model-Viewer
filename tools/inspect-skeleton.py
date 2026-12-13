@@ -2,7 +2,7 @@ import sys, json
 from pathlib import Path
 import bpy, addon_utils
 sys.dont_write_bytecode = True
-sys.path.insert(0, r'C:\Users\BRShe\AppData\Roaming\Blender Foundation\Blender\4.3\scripts\addons')
+sys.path.insert(0, bpy.utils.user_resource('SCRIPTS', path='addons'))
 addon_utils.enable('io_scene_gr2', default_set=True, persistent=False)
 p = bpy.context.preferences.addons['io_scene_gr2'].preferences
 p.gr2_scale_object = False

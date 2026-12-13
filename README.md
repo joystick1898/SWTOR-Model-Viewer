@@ -10,6 +10,18 @@ lightsabers, and exporting textured FBX files for modding.
 
 <img width="1423" height="933" alt="image" src="https://github.com/user-attachments/assets/c839f572-369b-4c67-9e8d-1d624289e0e3" />
 
+## Windows 1.0.0
+
+[Download the portable viewer](https://github.com/joystick1898/SWTOR-Model-Viewer/releases/download/v1.0.0/SWTOR-Model-Viewer-1.0.0-Windows-x64.zip) · [Checksums and sources](https://github.com/joystick1898/SWTOR-Model-Viewer/releases/tag/v1.0.0) · [Previous releases](https://github.com/joystick1898/SWTOR-Model-Viewer/releases)
+
+Use the arrow keys to compare faces and complexions. Click a blade in the
+viewer to adjust its position, rotation, length or width. Press Ctrl+Z to
+undo an equipment adjustment.
+
+**Upgrading from 0.2.x?** Extract 1.0.0 into a new folder. It uses separate
+settings, so select your game and Resources folders again on first launch.
+Keep your saved characters and exports.
+
 ## Get started
 
 1. Download the **Windows-x64.zip** from Releases and extract the entire folder.
@@ -35,14 +47,12 @@ community extraction and asset workflows.
 - Export legacy `paths.json` character packages for ZG Tools, with native colors and skeleton metadata.
 - Generate companion Unity Built-in materials and preserve their import metadata.
 
-**Version 0.2.6: Native dyes and NPC animation pages.** Choose named in-game
-swatches from the new Dye slot picker, browse NPC animations in searchable
-100-clip pages, and avoid the Windows Blender allocator startup failure.
-Read the [0.2.6 notes](release/RELEASE-NOTES-0.2.6.md).
+**Version 1.0.0** brings live character customization, viewport blade controls,
+faster catalog searches and automatic game update detection.
+Read the [release notes](release/RELEASE-NOTES-1.0.0.md).
 
-Download **SWTOR-Model-Viewer-0.2.6-Windows-x64.zip** and its SHA-256 checksum from
-[Releases](https://github.com/joystick1898/SWTOR-Model-Viewer/releases/tag/v0.2.6).
-The separate 0.2.6 Sources ZIP will follow later; the Windows package includes
+Download the Windows x64 ZIP and its SHA-256 checksum from Releases.
+The companion Sources ZIP provides upstream sources. The Windows ZIP includes
 the viewer source snapshot and upstream source links.
 See the [changelog](CHANGELOG.md) for history and the
 [ZG compatibility guide](docs/ZG-COMPATIBILITY.md) for the existing ZG export workflow.
@@ -64,7 +74,7 @@ export and cloth physics are not implemented. Game materials and some effects
 are approximations; URP/HDRP and Tabletop Simulator are not fully validated.
 
 To update, close the app and extract the new version into its own folder.
-Settings and caches stay in `%APPDATA%/SWTOR Model Viewer`. Source folders can be
+Settings and caches stay in `%APPDATA%/SWTOR Model Viewer Realtime`. Source folders can be
 changed in Settings. The app reads game resources and keeps recovered files in
 its own cache without modifying the installed game or extraction.
 
@@ -89,8 +99,8 @@ Copy-Item development.example.json development.local.json
 npm start
 ```
 
-Build-time dependencies are Blender 4.3.2, Python 3.14.7 and the SWTOR Slicers GR2
-importer 4.0.7. These are bundled for users of the portable release.
+Build-time dependencies are Blender 5.2.2, Python 3.14.7 and the SWTOR Slicers GR2
+importer 4.2.1. These are bundled for users of the portable release.
 
 ```powershell
 npm run bundle:windows

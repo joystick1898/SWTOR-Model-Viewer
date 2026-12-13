@@ -29,7 +29,7 @@ A fresh scene and disabling **Collect By In-game Names** do not eliminate this
 issue. Grouping can remain unfinished, especially with multiple gear groups.
 The diagnostic tests leave installed add-ons unchanged.
 
-The viewer's bundled **Blender 4.3.2 / GR2 4.0.7** runtime is independent of the
+The viewer's bundled **Blender 5.2.2 / GR2 4.2.1** runtime is independent of the
 Blender installation used to assemble exported characters. `paths.json` carries
 asset references and material parameters, not a Blender-version-specific scene.
 This collection issue does not require updating the viewer's runtime.

@@ -2,6 +2,11 @@
 import bpy,json
 from pathlib import Path
 
+def linearize_action(action):
+    curves = action.fcurves if hasattr(action, 'fcurves') else (curve for layer in action.layers for strip in layer.strips for bag in strip.channelbags for curve in bag.fcurves)
+    for curve in curves:
+        for key in curve.keyframe_points:key.interpolation='LINEAR'
+
 def export_pose(meshes,arm,motion,time,rigged,output,materials):
     scene=bpy.context.scene
     frame=1+time*(motion['fps'] if motion else 1)

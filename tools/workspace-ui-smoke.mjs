@@ -18,13 +18,15 @@ import {nativeDesigner} from '/src/renderer/designer.js';
 import {equipmentUI} from '/src/renderer/equipment.js';
 organizeWorkspace();resizablePanels();
 window.optionDelay=0;window.catalogCalls=0;
-const api={designerOptions:async draft=>{if(window.optionDelay)await new Promise(resolve=>setTimeout(resolve,window.optionDelay));const r=await fetch('/api/options',{method:'POST',body:JSON.stringify(draft)});if(!r.ok)throw Error(await r.text());return r.json();},equipment:async draft=>{window.catalogCalls++;return (await fetch('/api/equipment',{method:'POST',body:JSON.stringify(draft)})).json();}};
+const api={designerOptions:async draft=>{if(window.optionDelay)await new Promise(resolve=>setTimeout(resolve,window.optionDelay));const r=await fetch('/api/options',{method:'POST',body:JSON.stringify(draft)});if(!r.ok)throw Error(await r.text());return r.json();},equipment:async draft=>{window.catalogCalls++;const result=await (await fetch('/api/equipment',{method:'POST',body:JSON.stringify(draft)})).json();
+ for(const item of result.items)if(item.name==='Ablative Resinite Vest')window.firstPiece=item.models[0];
+ return result;}};
 const first=await api.designerOptions({species:'human',body:'bmn'});
 window.state={version:2,character:'native-designer',designer:first.designer,appearance:{body:'bmn'},time:.37,clip:'am_env_idle_hot_02.jba',expression:'neutral',hidden:[],equipment:[]};
 window.context={identity:'designer:human:bmn',bones:['RightWeapon','LeftWeapon','Spine2','socket_saber_left'],parts:[],components:{},labels:{},equipment:[]};
 window.applied=[];window.failApply=false;
-window.designer=nativeDesigner(api,{getState:()=>state,status:message=>document.getElementById('status').textContent=message,apply:async next=>{if(failApply)return false;state=next;applied.push(structuredClone(next));await designer.sync(state);return true;}});
-window.equipment=equipmentUI(api,()=>context,async next=>{if(failApply)return false;context.equipment=structuredClone(next);state.equipment=structuredClone(next);equipment();return true;});
+window.designer=nativeDesigner(api,{live:()=>false,getState:()=>state,status:message=>document.getElementById('status').textContent=message,apply:async next=>{if(failApply)return false;state=next;applied.push(structuredClone(next));await designer.sync(state);return true;}});
+window.equipment=equipmentUI(api,()=>context,async next=>{if(failApply)return false;context.equipment=structuredClone(next);state.equipment=structuredClone(next);equipment();return true;},()=>false,{clearTint(){}});
 await designer.sync(state);equipment();document.getElementById('clipTitle').textContent='Rest pose';document.getElementById('status').textContent='Ready · workspace UI checks';window.ready=true;`;
 const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.png':'image/png'};
 const server=http.createServer(async(req,res)=>{try{
@@ -91,8 +93,8 @@ try{
  await pieceSelect.selectOption(pieces[0].value);assert.equal(await dye.inputValue(),'#217834');
  await page.evaluate(()=>{equipment.setBusy(true);if(!document.getElementById('equipmentApply').disabled)throw Error('Busy apply enabled');equipment.setBusy(false);});
  await page.evaluate(async()=>{window.failApply=true;const ok=await document.getElementById('equipmentApply').onclick();if(ok!==false)throw Error('Failed apply accepted');window.failApply=false;});
- await page.evaluate(async()=>document.getElementById('equipmentApply').onclick());assert.equal(await page.evaluate(()=>state.equipment[0].colors['*'].primary),'#217834');
- const meshColors=await page.evaluate(()=>Object.entries(state.equipment[0].colors).filter(([key])=>key!=='*'));assert(meshColors.some(([,v])=>v.primary==='#FF1122'));assert(meshColors.some(([,v])=>v.secondary==='#00AAEE'));
+ await page.evaluate(async()=>document.getElementById('equipmentApply').onclick());assert.equal(await page.evaluate(()=>state.equipment[0].colors[firstPiece].primary),'#217834');
+ const meshColors=await page.evaluate(()=>Object.entries(state.equipment[0].colors).filter(([key])=>key!==firstPiece));assert(meshColors.some(([,v])=>v.primary==='#FF1122'));assert(meshColors.some(([,v])=>v.secondary==='#00AAEE'));
  await page.locator('summary[aria-label="Chest colors"]').click();const restoredPieces=page.getByLabel('Chest colors piece',{exact:true});await restoredPieces.selectOption(pieces[2].value);assert.equal(await chestMenu.locator('input[type=text]').nth(1).inputValue(),'#00AAEE');await page.locator('summary[aria-label="Chest colors"]').press('Escape');
  const saved=await page.evaluate(()=>JSON.stringify(state.equipment));
  await page.evaluate(()=>{const existing=context.equipment[0];context.equipment.push({item:'a'.repeat(24),bone:'socket_saber_left',position:[.123,0,0],rotation:[89.198280533,0,0],scale:.85});context.labels['a'.repeat(24)]='Holstered saber';context.components['a'.repeat(24)]=['art/dynamic/weapon/saber/saber_test.gr2'];equipment();});
@@ -102,7 +104,7 @@ try{
  assert.equal(await page.evaluate(()=>JSON.stringify(state.equipment.slice(0,1))),saved);
  await page.evaluate(()=>{context.equipment.push(structuredClone(context.equipment[0]));equipment();});
  await page.getByLabel('Chest layer',{exact:true}).selectOption('2');await page.locator('summary[aria-label="Chest colors"]').click();const duplicateSecondary=page.getByLabel('Chest colors · Secondary hex',{exact:true});await duplicateSecondary.fill('#123456');await duplicateSecondary.dispatchEvent('change');await page.evaluate(async()=>document.getElementById('equipmentApply').onclick());
- assert.equal(await page.evaluate(()=>state.equipment.length),3);assert.equal(await page.evaluate(()=>state.equipment[2].colors['*'].secondary),'#123456');assert.equal(await page.evaluate(()=>state.equipment[0].colors['*'].secondary),undefined);assert.equal(await page.evaluate(()=>state.equipment[1].rotation[0]),23.1234567);
+ assert.equal(await page.evaluate(()=>state.equipment.length),3);assert.equal(await page.evaluate(()=>state.equipment[2].colors[firstPiece].secondary),'#123456');assert.equal(await page.evaluate(()=>state.equipment[0].colors[firstPiece].secondary),undefined);assert.equal(await page.evaluate(()=>state.equipment[1].rotation[0]),23.1234567);
  await page.getByLabel('Chest layer',{exact:true}).selectOption('0');
  assert.equal(await page.getByRole('button',{name:'Clear Chest item',exact:true}).getAttribute('title'),'Remove this item (Apply equipment to confirm)');
  await page.getByRole('button',{name:'Clear Chest item',exact:true}).click();
@@ -117,7 +119,7 @@ try{
  await page.evaluate(()=>{context.equipment[2].position=[42,0,0];equipment();});
  await page.evaluate(async()=>document.getElementById('equipmentApply').onclick());
  assert.equal(await page.evaluate(()=>state.equipment.length),2);
- assert.equal(await page.evaluate(()=>state.equipment[1].colors['*'].secondary),'#123456');
+ assert.equal(await page.evaluate(()=>state.equipment[1].colors[firstPiece].secondary),'#123456');
  assert.deepEqual(await page.evaluate(()=>state.equipment[1].position),[42,0,0]);
  await page.getByRole('button',{name:'Clear Chest item',exact:true}).click();
  assert.equal(await page.locator('#equipmentSlots').getByRole('button',{name:/Chest · Choose item/}).count(),1);

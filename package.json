@@ -1,6 +1,6 @@
 {
   "name": "swtor-model-viewer",
-  "version": "0.2.5",
+  "version": "1.0.0",
   "private": true,
   "description": "Local SWTOR character and animation workbench",
   "main": "src/main.cjs",

@@ -1,0 +1,109 @@
+/* Shared surfaces and interaction states */
+:root {
+ --panel:#191f29; --field:#111720; --edge:#394557; --line:#303b4b;
+ --dim:#a2b1c5; --accent:#ffcb80; --active:#3b3024; --focus:#83ccff;
+ color:#edf2fb; background:#10151d; accent-color:var(--accent);
+}
+* {scrollbar-width:thin;scrollbar-color:#47576a transparent}
+header,aside,#animationDock,.nativeActions,.equipmentFooter {background:var(--panel)}
+header {background:#141a23;min-height:56px;padding:7px 15px;gap:16px}
+header h1 {font-size:16px;letter-spacing:-.35px;white-space:nowrap}
+.uiIcon {width:15px;height:15px;display:inline-block;vertical-align:-.2em;margin-right:6px;
+ fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}
+:is(h1,h2,h3) .uiIcon {color:var(--accent);width:17px;height:17px;vertical-align:-.18em}
+header .uiIcon {vertical-align:-.23em}
+header h1 .uiIcon {width:24px;height:24px;vertical-align:-.35em;margin-right:9px}
+button,.actions button,.stagebar button {background:#253041;border:1px solid var(--edge);border-radius:6px;color:#e0e8f4;font-weight:500}
+button:hover:not(:disabled),.stagebar button:hover:not(:disabled),.clip:hover:not(:disabled) {background:#303e52;border-color:#53677f}
+button:disabled {opacity:.51}
+button:active:not(:disabled) {filter:brightness(.9)}
+button.primary {color:#241c11;background:var(--accent);border-color:var(--accent);font-weight:650}
+button.primary:hover:not(:disabled) {background:#ffda9f;border-color:#ffda9f}
+nav {background:var(--field);border-radius:8px;padding:3px}
+nav button, .clip {background:transparent;border-color:transparent;color:#bdcadc}
+header nav button {padding:6px 10px!important;font-weight:600}
+nav .selected,.clip.active,.gizmoModes .selected,#wire[aria-pressed=true],.attachmentRow .selected,
+.equipmentSlotRow .itemButton.selected,#transformBar .selected,.equipmentHeader #equipmentOpen {
+ background:var(--active);color:var(--accent);border-color:#806344
+}
+.clip.active {box-shadow:inset 2px 0 var(--accent)}
+input:not([type=checkbox]):not([type=range]),select {background:var(--field);border-color:var(--edge);border-radius:6px;padding:6px 8px;min-height:32px;font-size:12px}
+select {cursor:pointer;text-overflow:ellipsis}
+input::placeholder {color:#91a1b6}
+:is(input,select):enabled:hover {border-color:#63778f}
+:is(input,select,summary,button):focus-visible {outline:2px solid var(--focus);outline-offset:1px}
+summary:hover,details[open]>summary {color:var(--accent)}
+summary::marker {color:#8b9db3;font-size:10px}
+details[open]>summary::marker {color:var(--accent)}
+label,summary {color:#c6d3e4}
+input[type=number],.transport,footer {font-variant-numeric:tabular-nums}
+footer {background:#121923;height:27px;flex-shrink:0;padding:0 15px}
+.panelDivider,.animationDivider {background:#101620;position:relative}
+:is(.panelDivider,.animationDivider)::before {content:'';position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:2px;height:29px;border-radius:2px;background:#526174}
+.animationHeightDivider::before {height:2px;width:32px}
+/* Character, catalog and equipment panels */
+aside {padding:13px 14px}
+.library {padding-right:12px}
+.inspector {padding-left:14px}
+#nativeNew,#attachmentItems>button {width:100%;padding:6px 8px;font-size:12px}
+#nativeNew {margin:0 0 6px}
+#nativeDesigner>#nativeSource {font-size:11px;line-height:1.45;margin:4px 0 0}
+#nativeDesigner>details {margin-top:6px}
+#nativeDesigner>.nativeActions:has(>button:not([hidden])) {background:var(--panel)}
+.nativeActions:not(:has(button:not([hidden]))),.equipmentFooter:not(:has(button:not([hidden]),#equipmentError:not(:empty))) {display:none}
+.appearanceChoice {margin-bottom:8px}
+.appearanceChoice>label {font-weight:500;margin-bottom:3px}
+.appearanceChoice:focus-within>label {color:var(--focus)}
+.choiceDescription {display:none}
+.appearanceControl>select {padding:5px 6px;min-height:31px}
+.customColorMenu>summary {background:#242e3c;border-color:var(--edge);min-height:31px;padding:6px}
+.colorMenuContent {background:#202937;box-shadow:0 10px 28px #0008;border-color:#4d6078}
+.colorPreview {width:14px;height:14px;border-radius:4px}
+#assetLibrary>small,#npcLibrary>small {display:none}
+:is(#assetLibrary,#npcLibrary)>h2 {font-size:15px!important;margin:0 0 12px}
+:is(#assetItems,#npcItems,#equipmentResults) .clip {line-height:1.45;border-bottom:1px solid var(--line);padding:8px;overflow-wrap:anywhere}
+.equipmentHeader h2 {font-size:14px!important}
+.equipmentHeader #equipmentOpen {white-space:nowrap;padding:6px 8px}
+#equipmentSummary {margin:4px 0 6px}
+#gear {margin:0 0 10px}
+.equipmentSlotRow:not(.filled) {grid-template-columns:62px minmax(0,1fr)}
+.equipmentSlotRow.filled {grid-template-columns:62px minmax(0,1fr) auto auto}
+.emptySlot {display:none}
+.equipmentSlotRow .slotLabel {color:#c6d3e4;font-size:12px}
+.equipmentSlotRow .itemButton {padding:6px 8px;min-height:31px}
+.equipmentSlotRow:not(.filled) .itemButton {background:var(--field);border-color:#313d4e;color:var(--dim);font-weight:400}
+.equipmentSlotRow:not(.filled) .itemButton::after {content:'+';float:right;font-size:16px;line-height:16px}
+.equipmentSlotRow:not(.filled) .itemButton:hover:not(:disabled) {color:var(--accent);background:#202a37;border-color:#67768c}
+#attachmentItems h3 {margin:0 0 8px}
+#attachmentItems>button::before {content:'+ ';color:var(--accent)}
+#equipmentSelected,.equipmentLayer strong {overflow-wrap:anywhere}
+#liveSaber {background:#111822;border-color:var(--edge)}
+#liveSaber h3 {font-size:14px}
+#liveSaber .equipmentVector input {min-width:0}
+#transformBar {background:#171f2bf5;border-color:#49586c}
+/* Stage and transport */
+.stagebar {padding:9px 14px;background:#141c26;border-color:#293543}
+.stagebar strong {letter-spacing:.1px}
+.stagebar span {margin-top:1px}
+.viewportHelp {font-size:11px;color:#afbed0;padding:5px 8px 7px}
+#animationDock {padding:10px 14px}
+.animationPlayback {padding:2px 0 0 15px}
+.animationList {padding-right:12px}
+.animationList .clip {padding:5px 7px;font-size:12px}
+.animationList .pager button {padding:3px 8px}
+.transport {margin:2px 0 10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.transport #play {min-width:80px;font-weight:600}
+.transport #play:enabled {background:var(--active);color:var(--accent);border-color:#806344}
+#expressionPanel h3 {display:block;margin:0 5px 0 0;font-size:12px}
+#expressionHelp {color:var(--dim)}
+@media(max-width:1300px){
+ header {gap:8px;padding:7px 10px}
+ header nav button,.actions button {padding:6px 7px!important}
+ .actions .uiIcon {display:none}
+}
+@media(max-width:1150px){
+ nav .uiIcon,header h1 .uiIcon {display:none}
+ header h1 {font-size:14px}
+ header button {font-size:11px}
+}
+@media(max-width:550px){.animationPlayback{padding-left:0}}

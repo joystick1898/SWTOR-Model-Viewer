@@ -56,11 +56,21 @@ def run():
    category='jetpack' if 'jetpack' in p.stem else p.stem.split('_')[0]
    r=add(dict(kind='rigid',models=[relative],materialInfo=None,slot=None,warnings=[]),p.stem,relative,category);hashes[h]=r
   by_stem.setdefault(p.stem,[]).append(r)
- alias_matches=0;unmatched=[]
+ table=b.node(b.g.names['itmAppearanceDatatable'])['4611686043635774668']
+ weapon_paths={name:row.get('4611686043635774656','').replace(chr(92),'/').strip('/').lower() for name,row in table.items()}
+ for relative in sorted(set(weapon_paths.values())):
+  if not relative.startswith('art/') or not relative.endswith('.gr2') or relative in refs:continue
+  stem=Path(relative).stem
+  add(dict(kind='rigid',models=[relative],materialInfo=None,slot=None,warnings=[]),stem,relative,stem.split('_')[0])
+ alias_matches=0;unmatched=[];missing=[];linked=0
  for n,i in b.g.names.items():
   if not n.startswith('itm.'):continue
   items+=1;d=b.node(i);targets=set()
-  for k in ['4611686088068670002','4611686030368870006','4611686033507470022']:
+  appearance=d.get('4611686033507470022','')
+  model=weapon_paths.get(appearance)
+  if model in refs:
+   targets.add(refs[model]);linked+=1
+  for k in (['4611686088068670002'] if model else ['4611686088068670002','4611686030368870006','4611686033507470022']):
    v=d.get(k)
    if isinstance(v,int) and v in b.g.nodes:v=b.g.nodes[v][0]
    if v in refs:targets.add(refs[v])
@@ -73,13 +83,19 @@ def run():
    label=b.name(d) or n;alias_matches+=1
    for key in targets:
     r=groups[key]
+    r.setdefault('itemLinks',[]).append([str(i),label,n,appearance])
     if label not in r['aliases']:r['aliases'].append(label)
     if n not in r['references']:r['references'].append(n)
     if r['name'].startswith('ipp.') or r['name']==Path(r['models'][0]).stem:r['name']=label
-  elif any('EquipHuman' in s for s in d.get('4611686030368870010',[])):unmatched.append(n)
+  elif any('EquipHuman' in s for s in d.get('4611686030368870010',[])):
+   unmatched.append(n)
+   if appearance or d.get('4611686088068670002') or d.get('4611686088068670001'):
+    missing.append([str(i),b.name(d),n,appearance,model])
  result=list(groups.values())
  for r in result:r['aliases']=sorted(set(r['aliases']));r['references']=sorted(set(r['references']))
- summary=dict(itemRecords=items,matchedItems=alias_matches,uniqueAppearances=len(result),armorAppearances=sum(r['kind']=='armor' for r in result),rigidAppearances=sum(r['kind']=='rigid' for r in result),rigidFiles=raw,duplicateRigidFiles=raw-len(hashes),unresolvedAppearanceRecords=len(errors),unmatchedEquippableItems=len(unmatched))
- (OUT/'catalog.json').write_text(json.dumps(dict(version=1,summary=summary,items=result),allow_nan=False),encoding='utf-8')
+ summary=dict(weaponTableMatches=linked,itemRecords=items,matchedItems=alias_matches,uniqueAppearances=len(result),armorAppearances=sum(r['kind']=='armor' for r in result),rigidAppearances=sum(r['kind']=='rigid' for r in result),rigidFiles=raw,duplicateRigidFiles=raw-len(hashes),unresolvedAppearanceRecords=len(errors),unmatchedEquippableItems=len(unmatched))
+ (OUT/'catalog.tmp').write_text(json.dumps(dict(version=2,summary=summary,items=result,unlinked=missing),allow_nan=False),encoding='utf-8')
+ (OUT/'catalog.tmp').replace(OUT/'catalog.json')
+ (REPORTS/'unlinked-appearances.json').write_text(json.dumps(missing,indent=1),encoding='utf-8')
  (REPORTS/'equipment-catalog-audit.json').write_text(json.dumps(dict(**summary,appearanceErrors=errors,unmatchedItems=unmatched),indent=2),encoding='utf-8');print(json.dumps(summary,indent=2))
 if __name__=='__main__':run()

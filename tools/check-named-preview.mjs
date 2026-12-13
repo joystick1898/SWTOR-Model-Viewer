@@ -1,0 +1,17 @@
+import {convert,defaultState,designerOptions,pieces,equipment} from '../src/backend.mjs';
+import assert from 'node:assert/strict';
+const d=await designerOptions({species:'human',body:'bmn'});
+const base={...defaultState,version:2,character:'native-designer',designer:d.designer,clip:null};
+const hits=await equipment({query:'MTX36',category:'saber'});
+const result=await convert({...base,equipment:hits.items.map((x,i)=>({item:x.id,bone:i?'LeftWeapon':'RightWeapon'}))},'preview',console.log);
+console.log(result.parts.filter(p=>p.equipmentItem).map(p=>p.source));
+for(const x of hits.items)assert(result.parts.some(p=>p.source===x.model));
+const chest=(await equipment({query:"Darth Malak's Chestguard"})).items.find(x=>x.id==='76e9061ee4b15a4f0b568501');
+base.equipment=[{item:chest.id,bone:'@skin'}];
+const a=await pieces(base,['@native'],console.log);
+base.designer.choices.appSlotSkinColor=d.groups.appSlotSkinColor[3].id;
+const b=await pieces(base,['@native',...a.chunks.map(c=>c.key)],console.log);
+assert.equal(a.chunks.at(-1).key,b.chunks.at(-1).key);
+assert(!b.chunks.at(-1).bytes);
+console.log('Clothing reused');
+process.exit();

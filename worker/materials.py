@@ -86,7 +86,7 @@ class MaterialPipeline:
         if info.get('portableAlphaMode')=='additive':
             mat['gltf_alpha_mode']='BLEND';links.new(base.outputs['Alpha'],bsdf.inputs['Alpha'])
         self.materials[material_key]=mat
-        self.records.append({'name':mat.name,'family':family,'textures':{k:str(v) for k,v in files.items()},'resolution':'native' if self.resolution is None else self.resolution,'textureDimensions':dimensions,'roughness':.25 if family=='Eye' else .65,'specular':.1 if family=='Eye' else 0,'specularPolicy':'constant only; no specular or roughness maps','alphaMode':info.get('portableAlphaMode','cutout' if family=='HairC' else 'opaque'),'alphaCutoff':alpha_cutoff,'baseColorPolicy':'palette color without procedural specular or view-dependent flush'})
+        self.records.append({'name':mat.name,'dyeMask':info.get('ddsPaths',{}).get('paletteMaskMap') if family in ('Garment','GarmentScrolling') else None,'family':family,'textures':{k:str(v) for k,v in files.items()},'resolution':'native' if self.resolution is None else self.resolution,'textureDimensions':dimensions,'roughness':.25 if family=='Eye' else .65,'specular':.1 if family=='Eye' else 0,'specularPolicy':'constant only; no specular or roughness maps','alphaMode':info.get('portableAlphaMode','cutout' if family=='HairC' else 'opaque'),'alphaCutoff':alpha_cutoff,'baseColorPolicy':'palette color without procedural specular or view-dependent flush'})
         return mat
     def bake(self,info,files,dimensions):
         if info['otherValues']['derived']=='EmissiveOnly':

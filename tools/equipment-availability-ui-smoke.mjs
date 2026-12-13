@@ -23,8 +23,8 @@ const first=await api.designerOptions({species:'human',body:'bmn'});
 window.state={version:2,character:'native-designer',designer:first.designer,appearance:{body:'bmn'},time:.37,clip:'am_env_idle_hot_02.jba',expression:'neutral',hidden:[],equipment:[]};
 window.context={identity:'designer:human:bmn',bones:['RightWeapon','LeftWeapon','Spine2','socket_saber_left'],parts:[],components:{},labels:{},equipment:[]};
 window.applied=[];window.failApply=false;
-window.designer=nativeDesigner(api,{getState:()=>state,status:message=>document.getElementById('status').textContent=message,apply:async next=>{if(failApply)return false;state=next;applied.push(structuredClone(next));await designer.sync(state);return true;}});
-window.equipment=equipmentUI(api,()=>context,async next=>{if(failApply)return false;context.equipment=structuredClone(next);state.equipment=structuredClone(next);equipment();return true;});
+window.designer=nativeDesigner(api,{live:()=>false,getState:()=>state,status:message=>document.getElementById('status').textContent=message,apply:async next=>{if(failApply)return false;state=next;applied.push(structuredClone(next));await designer.sync(state);return true;}});
+window.equipment=equipmentUI(api,()=>context,async next=>{if(failApply)return false;context.equipment=structuredClone(next);state.equipment=structuredClone(next);equipment();return true;},()=>false,{clearTint(){}});
 await designer.sync(state);equipment();document.getElementById('clipTitle').textContent='Rest pose';document.getElementById('status').textContent='Ready · workspace UI checks';window.ready=true;`;
 const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.png':'image/png'};
 const server=http.createServer(async(req,res)=>{try{

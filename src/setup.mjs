@@ -4,7 +4,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {cachePolicy,claimStorage} from './cache-policy.mjs';
 
-export const catalogRevision=2;
+export const catalogRevision=3;
 export async function validateCatalogs(data){
   const read=async file=>JSON.parse(await fs.readFile(path.join(data,file),'utf8'));
   const npc=await read('local-npcs/catalog.json'),gear=await read('equipment/catalog.json'),designer=await read('designer/catalog.json'),labels=await read('designer/labels.json'),names=await read('asset-names.json');
@@ -43,6 +43,28 @@ export async function validateSources(value){
   if(!archives.includes('swtor_en-us_global_1.tor')||!archives.some(n=>n.startsWith('swtor_main_')&&n.endsWith('.tor')))throw Error('Choose the SWTOR installation containing Assets and the English game archives.');
   return result;
 }
+export async function gameStamp({game,resources}){
+  const folder=path.join(game,'Assets');
+  const names=(await fs.readdir(folder)).filter(name=>/\.tor$/i.test(name)).sort();
+  const entries=await Promise.all(names.map(async name=>{
+    const stat=await fs.stat(path.join(folder,name));
+    return [name,stat.size,stat.mtimeMs];
+  }));
+  return createHash('sha256').update(JSON.stringify(entries)).update(await fs.readFile(path.join(resources,'version.txt'))).digest('hex');
+}
+
+// A normal realtime launch checks the archives without walking the entire
+// extraction. Explicit setup still fingerprints every extracted file.
+export async function currentRealtimeData(settings){
+  if(!settings?.gameStamp)return false;
+  try{
+    const ready=JSON.parse(await fs.readFile(path.join(settings.data,'ready.json'),'utf8'));
+    if(ready.revision!==catalogRevision||ready.fingerprint!==settings.fingerprint)return false;
+    await Promise.all(['equipment/catalog.json','local-npcs/catalog.json','designer/catalog.json','designer/labels.json','asset-names.json'].map(file=>fs.access(path.join(settings.data,file))));
+    return settings.gameStamp===await gameStamp(settings);
+  }catch{return false;}
+}
+
 // A deterministic metadata fingerprint catches additions, removals and in-place
 // replacements, even when version.txt is unchanged. Explicit Rebuild also handles
 // unusual extraction tools that preserve both file length and modification time.
@@ -88,6 +110,7 @@ export function runWorker(executable,args,{cwd,env,onProgress=()=>{},signal}){
 export async function prepareData({home,project,runtime,sources,rebuild=false,notify=()=>{},signal,storage}){
   sources=await validateSources(sources);
   for(const key of ['python','blender','addons'])await fs.access(runtime[key]).catch(()=>{throw Error('The app runtime is missing '+key+'. Re-extract the complete application package.');});
+  const stamp=await gameStamp(sources);
   const before=await fingerprint(sources,notify,signal);
   const previous=await readSettings(home);
   const policy=cachePolicy(storage?.cache??previous?.cache);
@@ -103,7 +126,7 @@ export async function prepareData({home,project,runtime,sources,rebuild=false,no
       const manifest=JSON.parse(await fs.readFile(path.join(previous.data,'ready.json'),'utf8'));
       if(manifest.fingerprint===before.id&&manifest.revision===catalogRevision){
         await validateCatalogs(previous.data);
-        const updated={...previous,cache:policy,storageHome};
+        const updated={...previous,gameStamp:stamp,cache:policy,storageHome};
         await writeSettings(home,updated);return updated;
       }
     }catch{}
@@ -124,11 +147,33 @@ export async function prepareData({home,project,runtime,sources,rebuild=false,no
       await fs.writeFile(path.join(data,script+'.log'),log);
     }
     await validateCatalogs(data);
+    if(previous?.data)await carryLegacyModels(previous.data,data);
     const after=await fingerprint(sources,notify,signal);
     if(after.id!==before.id)throw Error('SWTOR data changed during setup. Wait for extraction or the game update to finish, then retry. Previous settings are intact.');
-    const result={version:1,...sources,data,cache:policy,storageHome,previousSnapshot:previous?.data!==data?previous?.data:previous?.previousSnapshot,fingerprint:before.id,files:before.files,preparedAt:new Date().toISOString(),sourceCheck};
+    const result={version:1,...sources,gameStamp:stamp,data,cache:policy,storageHome,previousSnapshot:previous?.data!==data?previous?.data:previous?.previousSnapshot,fingerprint:before.id,files:before.files,preparedAt:new Date().toISOString(),sourceCheck};
     await fs.writeFile(path.join(data,'ready.json'),JSON.stringify({revision:catalogRevision,fingerprint:before.id}));
     await fs.unlink(path.join(data,'building.json'));
     await writeSettings(home,result);return result;
   }catch(error){await fs.writeFile(path.join(data,'failure.txt'),error.stack||error.message);throw error;}
+}
+
+// Retain the optional local preset compatibility set across game patches.
+async function carryLegacyModels(previous,data){
+  const legacy=path.join(previous,'equipment','legacy.json');
+  const rows=JSON.parse(await fs.readFile(legacy,'utf8').catch(error=>{
+    if(error.code!=='ENOENT')throw error;
+    return '[]';
+  }));
+  if(!rows.length)return;
+  const keep=[];
+  for(const row of rows){
+    const model=row.models?.[0];
+    if(row.kind!=='rigid'||row.models?.length!==1||!/^art\/dynamic\/weapon\/[a-z0-9_/-]+\.gr2$/i.test(model))continue;
+    const destination=path.join(data,'npc-resources',model);
+    await fs.mkdir(path.dirname(destination),{recursive:true});
+    await fs.copyFile(path.join(previous,'npc-resources',model),destination,fs.constants.COPYFILE_EXCL)
+      .catch(error=>{if(error.code!=='EEXIST')throw error;});
+    keep.push(row);
+  }
+  await fs.writeFile(path.join(data,'equipment','legacy.json'),JSON.stringify(keep));
 }

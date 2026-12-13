@@ -167,6 +167,8 @@ def manual_emitters(hilt,points,settings):
  return result
 
 def blades(entry,relative,source,pipeline,hilt):
+ # Older viewer presets enabled synthetic glow on physical electroblades.
+ if source.stem.lower().startswith(('dualsaber_eblade_','saber_eblade_')):return []
  settings=entry.get('blade')
  if not settings or not settings['enabled']:return []
  points=emitters(source,entry['category'],pipeline.resources)

@@ -18,3 +18,21 @@ export function editableBlade(blade,dual=false){
  b.enabled=Object.values(b.layout).some(Boolean);
  return b;
 }
+
+// Electroblades share the dualsaber catalog family but already include physical blades.
+export const isSaberModel=path=>/(?:^|\/)(?:dual|wep_)?saber(?!_eblade_)[^/]*\.gr2$/i.test(path);
+
+// Older catalog builds used the first filename token even for generic prefixes.
+// Keep IDs and model paths stable so saved equipment still resolves.
+export function equipmentCategory(row){
+ if(row.kind!=='rigid')return row.category;
+ const file=row.models[0]?.split('/').pop()?.toLowerCase()||'';
+ if(/^dualsaber_eblade_/.test(file))return 'electrostaff';
+ if(/^saber_eblade_/.test(file))return 'electroblade';
+ if(/^mwp_(saber|rifle)_/.test(file))return file.split('_')[1]+' component';
+ if(file.startsWith('wep_assault_cannon_'))return 'assaultcannon';
+ if(file.startsWith('wep_rifle_bowcaster_'))return 'bowcaster';
+ if(file.startsWith('wep_saber_duel_'))return 'dualsaber';
+ return file.match(/^wep_(blaster|electroblade|saber|melee|quest|rifle|turret)_/)?.[1]??row.category;
+}
+export const isDualSaberModel=path=>isSaberModel(path)&&/(?:^|\/)(?:dualsaber|wep_saber_duel_)/i.test(path);

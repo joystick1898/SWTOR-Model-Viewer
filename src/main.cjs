@@ -5,7 +5,7 @@ const {pathToFileURL}=require('node:url');
 const {createHash}=require('node:crypto');
 const project=path.resolve(__dirname,'..');
 if(process.argv.includes('--smoke'))app.setPath('userData',path.join(project,'output/app-smoke-user-data'));
-else app.setPath('userData',process.env.SWTOR_USER_HOME||path.join(app.getPath('appData'),'SWTOR Model Viewer'));
+else app.setPath('userData',process.env.SWTOR_USER_HOME||path.join(app.getPath('appData'),'SWTOR Model Viewer Realtime'));
 protocol.registerSchemesAsPrivileged([{scheme:'viewer',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);
 let window,backend;
 // One process owns this user's generated data, including cleanup and workers.
@@ -67,7 +67,7 @@ app.whenReady().then(async()=>{
     }
     return net.fetch(pathToFileURL(resolved).href);
   });
-  const conversions=new Set(['preview','npc-preview','asset-preview','export-fbx','export-npc-fbx','export-asset-fbx','export-zg']);
+  const conversions=new Set(['pieces','preview','npc-preview','asset-preview','export-fbx','export-npc-fbx','export-asset-fbx','export-zg']);
   function handle(name,callback){ipcMain.handle(name,(event,...args)=>{
     if(event.sender!==window.webContents||!event.senderFrame.url.startsWith('viewer://app/'))throw Error('Invalid sender');
     if(name==='setup-cancel')return callback(...args);
@@ -104,11 +104,13 @@ app.whenReady().then(async()=>{
   const nativePreset=nativeCase&&process.argv.includes('--smoke')?JSON.parse(await fs.readFile(path.join(project,process.argv.includes('--pike-ux-test')?'reports/pike-ux-smoke.json':process.argv.includes('--blade-alignment-test')?'reports/blade-alignment-smoke.json':process.argv.includes('--expression-test')?'reports/expression-smoke.json':process.argv.includes('--stretch-test')?'reports/stretch-pipeline-smoke.json':process.argv.includes('--saber-test')?'reports/saber-pipeline-smoke.json':'reports/designer-pipeline-smoke.json'),'utf8')).results.find(r=>r.id===nativeCase)?.exported.state:null;
   handle('catalog',async body=>({...await backend.catalog(body),smoke:process.argv.includes('--smoke'),smokeNativePreset:nativePreset,smokeSaber:process.argv.includes('--saber-test'),smokePikeUx:process.argv.includes('--pike-ux-test'),smokeStretch:process.argv.includes('--stretch-test'),smokeExpression:process.argv.includes('--expression-test'),smokeEquipment:process.argv.includes('--equipment-test'),smokeEmitters:process.argv.includes('--emitter-test'),smokeGizmo:process.argv.includes('--gizmo-test'),smokeDesigner:process.argv.includes('--designer-test'),smokeNpc:process.argv.find(a=>a.startsWith('--npc-test='))?.split('=')[1],smokeDetail:process.argv.includes('--detail'),smokeBody,smokeAsset,smokeBrowser:!!smokeAsset||process.argv.includes('--browser-test')||process.argv.includes('--walker-test'),smokeCustom:process.argv.includes('--custom-test'),smokeWalker:!!smokeAsset||process.argv.includes('--walker-test'),smokeHair:process.argv.includes('--hair-test')}));
   handle('assets',query=>backend.assets(query));handle('asset-preview',(id,selection)=>backend.previewAsset(id,selection));
+  handle('pieces',(state,known)=>backend.pieces(state,known,message=>window.webContents.send('progress',message)));
   handle('preview',async state=>{
     const result=await backend.convert(state,'preview',message=>window.webContents.send('progress',message));
     const bytes=await fs.readFile(result.file);return {...result,bytes:new Uint8Array(bytes)};
   });
   handle('equipment',query=>backend.equipment(query));
+  handle('dyes',()=>backend.dyes());
   handle('designer-options',value=>backend.designerOptions(value));
   handle('designer-import',id=>backend.importNpcDesigner(id));
   handle('npcs',query=>backend.npcs(query));
@@ -181,7 +183,7 @@ app.whenReady().then(async()=>{
     }
     app.exit(result.ok?0:1);
   });
-  window=new BrowserWindow({width:1450,height:950,minWidth:1050,minHeight:700,title:'SWTOR Model Viewer',backgroundColor:'#10171d',webPreferences:{backgroundThrottling:!process.argv.includes('--smoke'),preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+  window=new BrowserWindow({width:1450,height:950,minWidth:1050,minHeight:700,title:'SWTOR Model Viewer Realtime',backgroundColor:'#10171d',webPreferences:{backgroundThrottling:!process.argv.includes('--smoke'),preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
   if(process.argv.includes('--smoke')){
     window.webContents.on('console-message',(_event,...details)=>fs.appendFile(path.join(project,'output/ui-console.log'),JSON.stringify(details)+'\n'));
     setTimeout(async()=>{await fs.writeFile(path.join(project,'reports/ui-timeout.json'),JSON.stringify({text:await window.webContents.executeJavaScript('document.body.innerText')}));app.exit(1);},240000).unref();
@@ -190,8 +192,18 @@ app.whenReady().then(async()=>{
   window.webContents.on('will-navigate',event=>event.preventDefault());
   window.webContents.session.setPermissionRequestHandler((_,__,callback)=>callback(false));
   window.setMenuBarVisibility(false);
-  if(smoke){backend=await import('./backend.mjs');await window.loadURL('viewer://app/src/renderer/index.html');}
-  else await window.loadURL('viewer://app/src/renderer/setup.html');
+  const realtime=!app.isPackaged&&process.argv.includes('--realtime');
+  const saved=realtime&&!smoke?await setup.readSettings(home):null;
+  if(saved){
+    if(await setup.currentRealtimeData(saved)){
+      await launch(saved);
+      backend.warmDesigner();
+    }else await window.loadURL('viewer://app/src/renderer/setup.html');
+  }else if(smoke||realtime){
+    backend=await import('./backend.mjs');
+    if(!smoke)backend.warmDesigner();
+    await window.loadURL('viewer://app/src/renderer/index.html');
+  }else await window.loadURL('viewer://app/src/renderer/setup.html');
 });
 app.on('window-all-closed',()=>app.quit());
 }

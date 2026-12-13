@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import {fingerprint,validateSources,readSettings,writeSettings,prepareData,validateCatalogs} from '../src/setup.mjs';
+import {currentRealtimeData,fingerprint,validateSources,readSettings,writeSettings,prepareData,validateCatalogs} from '../src/setup.mjs';
 
 test('resource changes invalidate a snapshot even when version.txt is unchanged',async()=>{
   const root=await fs.mkdtemp(path.join(os.tmpdir(),'viewer-snapshot-'));
@@ -79,13 +79,20 @@ test('mixed versions and later game updates publish fresh catalogs automatically
     };
     for(const [script,[file,value]] of Object.entries(catalogs))await fs.writeFile(path.join(root,'tools',script+'.py'),`const fs=require('node:fs'),path=require('node:path');const file=path.join(process.env.SWTOR_DATA,${JSON.stringify(file)});fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,${JSON.stringify(JSON.stringify(value))});`);
     const options={home,project:root,runtime:{python:process.execPath,blender:process.execPath,addons:root},sources:{resources,game}};
-    const first=await prepareData(options);assert.equal(first.sourceCheck.mismatch,true);
+    const first=await prepareData(options);assert.equal(await currentRealtimeData(first),true);assert.equal(first.sourceCheck.mismatch,true);
     assert.equal((await prepareData(options)).data,first.data,'unchanged data should reuse the completed snapshot');
     const tuned=await prepareData({...options,storage:{cache:{limitGiB:0.5,maxAgeDays:7,clearOnExit:true}}});
     assert.equal(tuned.data,first.data,'cache preference changes should not rebuild');
     assert.deepEqual((await readSettings(home)).cache,{limitGiB:0.5,maxAgeDays:7,clearOnExit:true});
+    const legacy='art/dynamic/weapon/model/legacy.gr2';
+    const original=path.join(first.data,'npc-resources',legacy);
+    await fs.mkdir(path.dirname(original),{recursive:true});
+    await fs.writeFile(original,'legacy model');
+    await fs.writeFile(path.join(first.data,'equipment/legacy.json'),JSON.stringify([{kind:'rigid',models:[legacy]}]));
     await fs.writeFile(path.join(game,'Assets/swtor_main_test.tor'),'updated game contents');
+    assert.equal(await currentRealtimeData(first),false);
     const next=await prepareData(options);assert.notEqual(next.data,first.data);
+    assert.equal(await fs.readFile(path.join(next.data,'npc-resources',legacy),'utf8'),'legacy model');
     assert.equal((await readSettings(home)).data,next.data);
     assert.equal(JSON.parse(await fs.readFile(path.join(next.data,'equipment/catalog.json'),'utf8')).items[0].id,'new-equipment');
     await fs.access(path.join(first.data,'ready.json'));

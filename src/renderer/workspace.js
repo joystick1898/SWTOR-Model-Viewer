@@ -1,4 +1,5 @@
 // Move existing controls into a stable workspace without changing their IDs or model behavior.
+import {styleControls} from './ui.js';
 import {resizableAnimation} from './animation-panels.js';
 export function organizeWorkspace(){
  const $=id=>document.getElementById(id),library=document.querySelector('.library'),inspector=document.querySelector('.inspector');
@@ -11,6 +12,9 @@ export function organizeWorkspace(){
  const browserAnimation=document.createElement('section');browserAnimation.id='browserAnimation';browserAnimation.className='animationList';browserAnimation.hidden=true;
  const browserHeading=document.createElement('h3');browserHeading.textContent='Animations';browserAnimation.append(browserHeading);
  for(const node of [$('assetAnimationSearch').previousElementSibling,$('assetAnimationSearch'),$('assetAnimationCount'),$('assetAnimation').previousElementSibling,$('assetAnimation')])browserAnimation.append(node);
+ const npcClips=document.createElement('div');npcClips.id='npcClips';npcClips.hidden=true;browserAnimation.append(npcClips);
+ const npcPager=document.createElement('div');npcPager.id='npcClipsPager';npcPager.className='pager';npcPager.hidden=true;
+ for(const [id,label] of [['npcClipsPrevious','Previous'],['npcClipsNext','Next']]){const button=document.createElement('button');button.id=id;button.textContent=label;npcPager.append(button);}browserAnimation.append(npcPager);
  const playback=document.createElement('div');playback.className='animationPlayback';
  const settings=document.querySelector('.advancedPose');settings.id='designerAnimationSettings';
  playback.append(document.querySelector('.transport'),$('expressionPanel'),settings);
@@ -29,7 +33,8 @@ export function organizeWorkspace(){
  original.querySelector('.equipmentFooter').append(revert);
  panel.append(panelHeader,$('equipmentSummary'),gear,slotList,attachments,selected,$('equipmentLayers'),original.querySelector('.equipmentHelp'),original.querySelector('.equipmentFooter'));
  original.replaceWith(panel);inspector.append(panel);
- const live=document.createElement('details');live.id='liveAdjustments';const summary=document.createElement('summary');summary.textContent='Viewport adjustments';live.append(summary,$('equipmentLive'));panel.insertBefore(live,panel.querySelector('.equipmentHelp'));
+ panel.insertBefore($('equipmentLive'),selected);
  document.body.dataset.workspace='designer';
  resizableAnimation(dock);
+ styleControls();
 }

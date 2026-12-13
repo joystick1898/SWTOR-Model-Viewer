@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
+import {createInterface} from 'node:readline';
 import {spawn} from 'node:child_process';
 import {npcRecord,prepareNpc} from './npc-catalog.mjs';
 import {bodyProfiles} from './character.mjs';
@@ -81,6 +82,36 @@ export async function importNpcDesigner(npcId){
  let species=['nautolan','togruta','cathar','twilek','rattataki','miralukan','mirialan','chiss','zabrak','sith','cyborg'].find(s=>hints.includes(s))||'human';
  const options=await designerOptions({sourceNpc:npcId,species,body:npc.body});return {...options,name:npc.name};
 }
+// The desktop serializes selections. Keep the expensive local indexes open for
+// the lifetime of the preview session, and exit on parent pipe closure.
+let resolver;
+export function warmDesigner(){
+ if(!resolver){
+  const child=spawn(config.python,['tools/assemble_designer.py','--session'],{cwd:project,windowsHide:true,stdio:['pipe','pipe','ignore']});
+  const lines=createInterface({input:child.stdout});
+  resolver={child,lines};
+  const stop=()=>{if(resolver?.child===child)resolver=null;lines.close()};
+  child.once('error',stop);child.once('close',stop);child.stdin.on('error',stop);
+ }
+}
+function resolveLive(request){
+ warmDesigner();
+ const {child,lines}=resolver;
+ return new Promise((resolve,reject)=>{
+  function finish(error){
+   clearTimeout(timer);lines.off('line',read);lines.off('close',closed);
+   if(error)reject(error);else resolve();
+  }
+  function closed(){finish(Error('Local appearance resolver stopped'))}
+  function read(line){
+   if(line==='READY')finish();
+   if(line.startsWith('ERROR '))finish(Error(line.slice(6)));
+  }
+  const timer=setTimeout(()=>{child.kill();closed()},60000);
+  lines.on('line',read);lines.once('close',closed);
+  child.stdin.write(JSON.stringify(request)+'\n');
+ });
+}
 export async function assembleDesigner(resources,fixture,value,optionsForAssembly){
  const options=await designerOptions(value),d=options.designer;
  if(options.missingChoices.length)throw Error('Saved appearance choices are absent from this resource snapshot: '+options.missingChoices.join(', ')+'. The preset has not been changed. Use its original resources or recreate those choices.');
@@ -90,7 +121,8 @@ export async function assembleDesigner(resources,fixture,value,optionsForAssembl
  const output=path.join(folder,'assembly.json');
  try{await fs.access(output);}catch{
   const input=path.join(folder,'request.json');await fs.writeFile(input,JSON.stringify({designer:d,entries:options.selectedEntries,definition:npc?.nativeDefinition,fixture,output}));
-  await python(['tools/assemble_designer.py',input]);
+  if(optionsForAssembly?.live)await resolveLive({designer:d,entries:options.selectedEntries,definition:npc?.nativeDefinition,fixture,output});
+  else await python(['tools/assemble_designer.py',input]);
  }
  const raw=JSON.parse(await fs.readFile(output,'utf8')),assembly=await prepareNpc(resources,raw,optionsForAssembly);
  return {...assembly,appearance:{body:d.body},designer:d,designerWarnings:raw.warnings||[]};

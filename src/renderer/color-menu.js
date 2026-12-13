@@ -1,3 +1,4 @@
+import {dyePicker} from './dye-picker.js';
 // Native disclosure, with a full row-width color editor so narrow panels do not clip it.
 export function colorMenu(title,channels,onChange,groups=[]){
  const menu=document.createElement('details');menu.className='customColorMenu';
@@ -7,6 +8,7 @@ export function colorMenu(title,channels,onChange,groups=[]){
  const heading=document.createElement('strong');heading.textContent=title;content.append(heading);
  const controls=[];
  let selectedGroup=0;
+ let dye;
  const updateDot=()=>{const value=controls[0]?.channel.value;dot.style.background=value||'';dot.classList.toggle('original',!value);summary.title=title+(groups[selectedGroup]?.label?' · '+groups[selectedGroup].label:'')+(value?' · '+value:' · Original');};
  let pieces;
  if(groups.length>1){const label=document.createElement('label');label.textContent='Piece';pieces=document.createElement('select');pieces.setAttribute('aria-label',title+' piece');groups.forEach((g,i)=>pieces.add(new Option(g.label,String(i))));content.append(label,pieces);}
@@ -16,7 +18,7 @@ export function colorMenu(title,channels,onChange,groups=[]){
   const picker=document.createElement('input');picker.type='color';picker.value=channel.value||'#808080';picker.setAttribute('aria-label',title+' · '+channel.label);
   const hex=document.createElement('input');hex.type='text';hex.value=channel.value||'';hex.placeholder='Original';hex.maxLength=7;hex.setAttribute('aria-label',title+' · '+channel.label+' hex');
   const control={channel,picker,hex};controls.push(control);
-  const set=value=>{if(value&&!/^#[0-9a-f]{6}$/i.test(value)){hex.setCustomValidity('Use #RRGGBB');hex.reportValidity();return;}value=value?.toUpperCase()||null;hex.setCustomValidity('');control.channel.value=value||null;hex.value=value||'';picker.value=value||'#808080';control.channel.change(value||null);updateDot();onChange?.();};
+  const set=value=>{if(value&&!/^#[0-9a-f]{6}$/i.test(value)){hex.setCustomValidity('Use #RRGGBB');hex.reportValidity();return;}value=value?.toUpperCase()||null;hex.setCustomValidity('');control.channel.value=value||null;hex.value=value||'';picker.value=value||'#808080';control.channel.change(value||null);updateDot();dye?.refresh();onChange?.();};
   picker.oninput=()=>set(picker.value);hex.onchange=()=>set(hex.value&&!hex.value.startsWith('#')?'#'+hex.value:hex.value);
   const reset=document.createElement('button');reset.type='button';reset.textContent='Reset';reset.onclick=()=>set(null);row.append(picker,hex,reset);content.append(row);
   if(channel.readPalette){
@@ -42,8 +44,12 @@ export function colorMenu(title,channels,onChange,groups=[]){
    picker.addEventListener('input',()=>control.refreshPalette());hex.addEventListener('change',()=>control.refreshPalette());reset.addEventListener('click',()=>control.refreshPalette());
   }
  }
+ if(channels.length===2&&channels[0].label==='Primary'&&channels[1].label==='Secondary'){
+  dye=dyePicker(title,()=>controls.map(c=>c.channel),()=>{menu.refresh();onChange?.();});content.insertBefore(dye,heading.nextSibling);
+ }
  menu.append(summary,content);updateDot();
- menu.refresh=values=>{controls.forEach((control,i)=>{const {channel,picker,hex}=control;channel.value=channel.read?channel.read():values?values[i]||null:channel.value;picker.value=channel.value||'#808080';hex.value=channel.value||'';hex.setCustomValidity('');control.refreshPalette?.();});updateDot();};
+ menu.refresh=values=>{controls.forEach((control,i)=>{const {channel,picker,hex}=control;channel.value=channel.read?channel.read():values?values[i]||null:channel.value;picker.value=channel.value||'#808080';hex.value=channel.value||'';hex.setCustomValidity('');control.refreshPalette?.();});updateDot();dye?.refresh();};
+ menu.addEventListener('input',()=>dye?.refresh());menu.addEventListener('change',()=>dye?.refresh());
  if(pieces)pieces.onchange=()=>{selectedGroup=Number(pieces.value);const group=groups[selectedGroup];controls.forEach((control,i)=>{control.channel=group.channels[i];const prefix=title+(selectedGroup?' · '+group.label:'');control.picker.setAttribute('aria-label',prefix+' · '+control.channel.label);control.hex.setAttribute('aria-label',prefix+' · '+control.channel.label+' hex');});menu.refresh();};
  menu.addEventListener('toggle',()=>{if(menu.open&&menu.isConnected)for(const other of document.querySelectorAll('.customColorMenu[open]'))if(other!==menu)other.open=false;});
  menu.addEventListener('keydown',event=>{if(event.key==='Escape'){menu.open=false;summary.focus();event.stopPropagation();}});

@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tarfile
@@ -13,8 +14,8 @@ import zipfile
 
 PROJECT = Path(__file__).resolve().parents[1]
 UPSTREAM = (
-    ('blender-4.3.2.tar.xz', 'da5763a70f32202832b31d57808d756d'),
-    ('blender-with-libraries-4.3.0.tar.xz', '0921224ea4801c5f3f2e2e822734a648'),
+    ('blender-5.2.2.tar.xz', '8fcb442090c29a4f12652dcd9d6ae1f8'),
+    ('blender-with-libraries-5.2.0.tar.xz', 'c5cda1cf8334fe0c24766973c37dba64'),
 )
 
 
@@ -81,7 +82,10 @@ def main():
     args = parser.parse_args()
     sources = [(download(name, md5), md5) for name, md5 in UPSTREAM]
     definitions = [dependency_definitions(item[0][0]) for item in sources]
-    if definitions[0] != definitions[1]:
+    # Blender 5.2.2 corrects attribution fields, with no library build changes.
+    def build_inputs(data):
+        return re.sub(rb'(?m)^set\((?:FFMPEG_COPYRIGHT|LZMA_(?:NAME|HOMEPAGE|LICENSE|COPYRIGHT)|FRIBIDI_COPYRIGHT) (?:\[=\[[\s\S]*?\]=\]|[^\n]*)\)\r?$', b'', data)
+    if build_inputs(definitions[0]) != build_inputs(definitions[1]):
         raise ValueError('Blender library sources do not match the release dependency versions')
     if args.download_only:
         return
@@ -91,9 +95,10 @@ def main():
     if not output.is_relative_to(PROJECT / 'dist') or not app.is_relative_to(PROJECT / 'dist'):
         raise ValueError('Release output must be inside dist')
     output.mkdir(parents=True, exist_ok=True)
-    blender_version = subprocess.check_output([str(app / 'resources/runtime/blender/blender.exe'), '--version'], text=True)
-    if 'Blender 4.3.2' not in blender_version or '32f5fdce0a0a' not in blender_version:
-        raise ValueError('Bundled Blender does not match the prepared 4.3.2 source')
+    blender_env = {**os.environ, **({'TBB_MALLOC_DISABLE_REPLACEMENT': '1'} if os.name == 'nt' else {})}
+    blender_version = subprocess.check_output([str(app / 'resources/runtime/blender/blender.exe'), '--version'], text=True, env=blender_env)
+    if 'Blender 5.2.2' not in blender_version or 'd13f752e3b9c' not in blender_version:
+        raise ValueError('Bundled Blender does not match the prepared 5.2.2 source')
     version = json.loads((PROJECT / 'package.json').read_text())['version']
     records = []
     for (file, url), md5 in sources:
@@ -115,15 +120,15 @@ def main():
     viewer_source = output / f'SWTOR-Model-Viewer-{version}-source.zip'
     zip_files(viewer_source, entries)
     addon = app / 'resources/runtime/addons/io_scene_gr2'
-    addon_source = output / 'io_scene_gr2-4.0.7-source.zip'
+    addon_source = output / 'io_scene_gr2-4.2.1-source.zip'
     zip_files(addon_source, ((file, Path('io_scene_gr2') / file.relative_to(addon)) for file in source_files(addon)))
     for file in (viewer_source, addon_source):
         records.append({'file': file.name, 'bytes': file.stat().st_size, 'sha256': digest(file)})
     text = (PROJECT / 'release/SOURCE-CODE.txt').read_text(encoding='utf-8').replace('{{VERSION}}', version)
     (output / 'SOURCE-CODE.txt').write_text(text, encoding='utf-8')
     shutil.copyfile(PROJECT / 'LICENSE', output / 'VIEWER-LICENSE.txt')
-    manifest = {'viewerVersion': version, 'blenderVersion': '4.3.2', 'blenderCommit': '32f5fdce0a0a',
-                'librarySources': '4.3.0 library-source set; dependency versions unchanged in 4.3.2',
+    manifest = {'viewerVersion': version, 'blenderVersion': '5.2.2', 'blenderCommit': 'd13f752e3b9c',
+                'librarySources': '5.2.0 library-source set; dependency versions unchanged in 5.2.2',
                 'dependencyDefinitionsSha256': hashlib.sha256(definitions[0]).hexdigest(),
                 'files': records}
     manifest_text = json.dumps(manifest, indent=2) + '\n'

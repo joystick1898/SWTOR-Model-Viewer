@@ -1,31 +1,67 @@
 [
   {
     "file": "__init__.py",
-    "sha256": "99d89a549637a200c6b222f224141f26f1dd87ada1b74a6059c261d8e0c16205"
+    "sha256": "6e442d472406f159d51e14283c21f15b63d8b58995b4e80db2159ba161370454"
   },
   {
     "file": "addon_prefs.py",
     "sha256": "be97244272c8f8959df09345817fad8f6b1b3c5a938caa117e73fb3187d386c7"
   },
   {
+    "file": "LICENSE",
+    "sha256": "0b383d5a63da644f628d99c33976ea6487ed89aaa59f0b3257992deac1171e6b"
+  },
+  {
+    "file": "native_animation\\__init__.py",
+    "sha256": "c07a7240f626a4fc59b81293825173f7a9bba5cc491995433ae4339ae82779e4"
+  },
+  {
+    "file": "native_animation\\binary.py",
+    "sha256": "1a4698bf3a209ae5d394d8aa466846b094abd47e29cadeb111a16a5cab04eef4"
+  },
+  {
+    "file": "native_animation\\LICENSE",
+    "sha256": "0b383d5a63da644f628d99c33976ea6487ed89aaa59f0b3257992deac1171e6b"
+  },
+  {
+    "file": "native_animation\\metadata.py",
+    "sha256": "ffc9d9d223c0f0c6b5c9435901cecb30dedefe3b1fc2512c6c5f2c00dc8bee25"
+  },
+  {
+    "file": "native_animation\\NOTICE.md",
+    "sha256": "df7f36f9593ada747b974fdc7da4e3d3e1145d8e32fdc4fa9cd44d060dba92cb"
+  },
+  {
+    "file": "native_animation\\PATCH.json",
+    "sha256": "5dda392d784fd0eeb8eef5b424158bc67c322ecc7e3cc1b0011392f24a8b2256"
+  },
+  {
+    "file": "native_animation\\playback.py",
+    "sha256": "18aba6a0f70cd773d5f84cadae1a03caec654b900173bf2cf0da0204f345d8e4"
+  },
+  {
+    "file": "native_animation\\source.py",
+    "sha256": "3b61e182d51b6c9c382fecc0e9570d75bcc0ffcedf15c58d47fa9a99f9a0250c"
+  },
+  {
     "file": "ops\\add_swtor_shaders_menu.py",
     "sha256": "6d79cb79e3841d75848c1044a5ffb59b6b501030f12b09693e696e08e496ae38"
   },
   {
-    "file": "ops\\export_gr2_32.py",
-    "sha256": "d3de4252866c2cc36e0b85ebface12f57984745bc603d078d442dbffb4160347"
+    "file": "ops\\export_gr2.py",
+    "sha256": "fb51bd721ecd4c5094231776eae09ca025273c21e9874703ee2ea338b53feb38"
   },
   {
-    "file": "ops\\export_gr2.py",
-    "sha256": "8629405ac568420c2efcf9713423c2c9cdf72baa6521428595feeddec496e4d3"
+    "file": "ops\\export_gr2_32.py",
+    "sha256": "790bd14b2449a898757ad01882559d807fdf5273f306860266f15993147ad7fa"
   },
   {
     "file": "ops\\import_cha.py",
-    "sha256": "988fc0910cb1c426d6445f0aa26eeab0a242f9586057f7061b488dbb833dd929"
+    "sha256": "e913d425e1cf9c6bc193597a0273741cfa01372ab4d46cff69a55048d3770e6f"
   },
   {
     "file": "ops\\import_clo.py",
-    "sha256": "a2a09ebc143028e8818126286ea9dd4791a05ee5b8b5b7a8755ec8ab4aeb7097"
+    "sha256": "2a76e86e481762ea83d8345bf39764f289aa043e28d351131015514b58649174"
   },
   {
     "file": "ops\\import_gr2.py",
@@ -33,7 +69,7 @@
   },
   {
     "file": "ops\\import_jba.py",
-    "sha256": "3f0875be7b21a1fbfa7cf9799eddb3bc86703bdcc08eb20f2ab0f9030d081d4a"
+    "sha256": "3556011b1acd02266636e4f01647db2167bd4a0ac28661ccf3a6f226552f6696"
   },
   {
     "file": "types\\clo.py",
@@ -41,23 +77,23 @@
   },
   {
     "file": "types\\gr2.py",
-    "sha256": "7789a34d6fac164b1315467b334a81cfe96f0cb39191e52d9f1f162c667f37c8"
+    "sha256": "5068ab10d9d16e3573cadef54934a54d689eb0f65af79ccf0a83b22040dbc5cd"
   },
   {
     "file": "types\\jba.py",
     "sha256": "2c1e060d1cd0a03d407cfb24e2a0e352af7f06ece174b86db84d1f4fc7be12e9"
   },
   {
+    "file": "types\\node.py",
+    "sha256": "f81d675920181657c890ae7540786711e96a0252ee93aa70f52b457f323c95e7"
+  },
+  {
     "file": "types\\node_group.py",
-    "sha256": "ffe9719fbb12983e21c548531ff8c77ded1fa427d1468b3266bf4a344d08900d"
+    "sha256": "ef544b25ba0642b72a6980b441341b503b15f4142e6b8d3278c6d322f19b887a"
   },
   {
     "file": "types\\node_tree.py",
-    "sha256": "8d5b8d9f83441049bea4aeea3c3f9261b6e070f92367114f9ef74fa294cb349a"
-  },
-  {
-    "file": "types\\node.py",
-    "sha256": "45eebaee2fbdffcf9ac8f65bf880af00e70ffe3bb0bc76708c485f52157dc21f"
+    "sha256": "364596b1eac8a2401c6d8b7c89612bcd5eccf6e7cb0712d94e3e3b405dcda66a"
   },
   {
     "file": "types\\shared.py",
